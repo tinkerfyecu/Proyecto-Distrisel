@@ -1,0 +1,40 @@
+# Levanta la plataforma completa con un solo comando:
+#
+#   docker compose up
+#
+# Después abra http://localhost:3000
+#
+# La primera vez deja el catálogo cargado y ninguna cuenta. Para tener el
+# primer administrador, arranque con su correo y su nombre:
+#
+#   ADMIN_EMAIL=gerencia@distrisel.com.ec ADMIN_NAME="Nombre Apellido" docker compose up
+#
+# y busque en el registro la contraseña provisional (se cambia al entrar).
+#
+# La base de datos vive en el volumen `distrisel-datos`, así que los pedidos y
+# tickets siguen ahí al reiniciar. Para empezar de cero:
+#   docker compose down -v && docker compose up --build
+
+services:
+  web:
+    build: .
+    image: distrisel-plataforma
+    ports:
+      - "3000:3000"
+    environment:
+      # Fije este valor en un despliegue real; si se omite, el contenedor
+      # genera una clave y la guarda en el volumen.
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      # Opcional: habilita las respuestas generadas del asistente virtual.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5}
+      # El primer administrador; solo se crea si no hay ninguno activo.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+    volumes:
+      - distrisel-datos:/data
+    restart: unless-stopped
+
+volumes:
+  distrisel-datos:

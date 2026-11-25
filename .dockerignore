@@ -1,0 +1,19 @@
+node_modules
+.next
+.git
+.github
+data
+*.db
+*.db-wal
+*.db-shm
+.env
+.env.local
+.env*.local
+npm-debug.log*
+README.md
+next-env.d.ts
+*.tsbuildinfo
+
+# Artefactos locales de verificación (CA del entorno de pruebas)
+Dockerfile.verify
+ca-bundle-sandbox.crt

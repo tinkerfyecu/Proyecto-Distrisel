@@ -1,0 +1,2129 @@
+# Distrisel — plataforma web
+
+Reemplazo de [ferhing.com](https://ferhing.com/) para **Distrisel S.A., Comercializadora de
+Combustible del Ecuador**: catálogo público, portal de clientes, mesa de ayuda interna,
+panel de administración y un asistente virtual con IA que responde consultas y deriva
+los casos complejos a una persona.
+
+El contenido de productos, la misión, los valores y los requisitos para ser cliente
+provienen del sitio original; el resto de la plataforma es nueva.
+
+---
+
+## Levantar la demostración
+
+### Opción A — con Docker (recomendada, no hace falta instalar nada más)
+
+```bash
+docker compose up --build
+```
+
+Abra **http://localhost:3000**. El contenedor genera su clave de sesión y deja
+la base lista la primera vez que arranca: el catálogo y los ajustes de Distrisel,
+y **una sola cuenta, la de arranque: usuario `admin`, contraseña `admin`**, que obliga a
+cambiar la contraseña y activar la verificación en dos pasos al entrar (ver «Publicar:
+el orden de las cosas»). Si prefiere no pasar por ella, arranque con el correo y el
+nombre de su administrador y busque en el registro la contraseña provisional:
+
+```bash
+ADMIN_EMAIL=gerencia@distrisel.com.ec ADMIN_NAME="Nombre Apellido" docker compose up
+```
+
+Los datos sobreviven a los reinicios porque viven en un volumen;
+para empezar de cero: `docker compose down -v && docker compose up --build`.
+
+Antes el contenedor sembraba la demostración, con seis cuentas cuyas contraseñas
+estaban publicadas: desplegarlo ponía en internet un administrador que cualquiera
+podía abrir. Ver «Publicar: el orden de las cosas».
+
+### Opción B — con Node.js instalado
+
+Requiere **Node.js 22.18 o superior** (la 22 LTS actual, o la 24). No es capricho: el
+sembrado de la base lee TypeScript directamente, y los recorridos de comprobación
+importan módulos `.ts` sin compilarlos, algo que Node solo hace en esas versiones.
+
+```bash
+npm install
+npm run setup        # .env.local con clave de sesión + base lista para publicar
+npm run usuario crear gerencia@distrisel.com.ec "Nombre Apellido" admin
+npm run dev          # http://localhost:3000
+```
+
+`npm run setup` crea un `.env.local` con una `SESSION_SECRET` aleatoria (no se
+versiona: cada instalación tiene la suya) y carga la base SQLite con el contenido
+de Distrisel y **solo la cuenta de arranque `admin` / `admin`**. La segunda orden crea
+su propio administrador e imprime su contraseña provisional; también puede entrar con la
+de arranque y crearlo desde el panel.
+
+Para enseñar la plataforma con clientes, pedidos y tickets de muestra:
+
+```bash
+npm run setup:demo   # la base de demostración, con sus siete cuentas
+```
+
+Es la que usan los recorridos de comprobación. Sus contraseñas están en
+`scripts/seed.ts` y en ningún otro sitio, y **la siembra se niega a correr con
+`NODE_ENV=production`**: la de demostración no puede acabar en un servidor
+publicado por descuido.
+
+Para producción: `npm run build && npm start`.
+
+### Opción C — publicarla en internet
+
+El repositorio incluye `render.yaml`. En [Render](https://render.com):
+**New → Blueprint**, conecte el repositorio y pulse **Apply**. En unos minutos
+tendrá una dirección pública funcionando con el catálogo cargado y la cuenta de arranque
+`admin` / `admin` —entre con ella en cuanto termine el despliegue—.
+Render pide por pantalla `ADMIN_EMAIL` y `ADMIN_NAME`: con ellos el contenedor crea el
+primer administrador y escribe su contraseña provisional en el registro del despliegue
+(**Logs**). El plan gratuito recrea la base en cada despliegue —vacía, y con otra
+provisional—; para conservar los datos hace falta un disco persistente (ver las notas
+dentro de `render.yaml`).
+
+También funciona en cualquier host que acepte un `Dockerfile` — Railway,
+Fly.io, un VPS. **No funciona en GitHub Pages ni en hosts solo-estáticos**: la
+plataforma necesita un servidor Node para las sesiones, la base de datos y el
+asistente.
+
+### Opción D — la demostración de una sola página
+
+`demo/` contiene una versión de la plataforma comprimida en **un archivo HTML**
+que funciona sin servidor, sin base de datos y sin instalar nada: se abre en el
+navegador y ya. Cubre el sitio público, el asistente virtual, el panel de
+clientes, la mesa de ayuda, el registro de ventas, las dos analíticas y la administración.
+
+```bash
+node demo/build.mjs           # versión pública (compartible con enlace abierto)
+node demo/build.mjs --con-ia  # versión con el asistente de IA
+node demo/prueba.mjs          # 205 comprobaciones en Chromium (requiere playwright)
+```
+
+**Las dos variantes existen porque no se pueden tener ambas cosas.** Una página
+publicada como artefacto que pide la capacidad de IA no admite enlace público:
+solo se comparte con personas concretas. La versión pública renuncia a la IA y a
+cambio se puede mandar a cualquiera.
+
+Lo que se pierde es menos de lo que parece. Sin IA el asistente sigue
+respondiendo las preguntas frecuentes, reconoce el equipo o el sector que le
+describen —«tengo una caldera»— y recomienda el producto que corresponde; y sobre
+todo sigue derivando a un **ticket real**, con la transcripción adjunta y el
+código de seguimiento, que es la parte que no se puede fingir. Lo que no hace es
+sostener una conversación abierta.
+
+Para enseñar el asistente con IA de verdad, lo indicado es desplegar la
+plataforma (opción C): allí corre con la clave de Anthropic y sin ninguna
+restricción de este tipo.
+
+Sirve para enseñar la plataforma en una reunión o mandarla por correo. Guarda lo
+que usted haga en el `localStorage` del navegador —cada persona que la abre tiene
+su propia copia— y trae un botón para volver a los datos originales. No sustituye
+a la plataforma real: no hay servidor ni base de datos compartida entre usuarios.
+
+**Una sola entrada: `admin` / `admin`, al panel de administración.** La pidió el cliente
+para enseñarlo. La pantalla de acceso no la anuncia —es la de la plataforma: el formulario
+y el recuadro «¿Olvidó su contraseña?»—; se la dice quien enseña la demostración. Es
+aceptable aquí y en ningún otro sitio: la página no tiene servidor, los datos son
+inventados y cada persona que la abre tiene su propia copia en su navegador, así que
+entrar no da acceso a nada de nadie. La página lleva el hash PBKDF2 de esa contraseña, no
+la contraseña, y sigue funcionando después de «Reiniciar la demostración». En la
+plataforma real no existe ni puede existir: el mínimo son ocho caracteres, el personal
+entra con segundo factor, y `admin`/`admin` es lo primero que prueba cualquier ataque.
+
+Las demás cuentas de muestra siguen dentro, con sus solicitudes y tickets, pero sin
+contraseña, así que nadie entra en ellas.
+
+Antes el archivo traía las contraseñas escritas y un panel que las rellenaba en el
+formulario; como la página es pública, eso era publicar las contraseñas de la plataforma
+real, que eran las mismas. Después hubo un tiempo unos botones «Recorrer la
+demostración» que entraban en las cuentas de muestra sin contraseña; servían para
+probarla y se quitaron antes de publicar. Las que alguien elija dentro de la demostración
+se guardan como hash PBKDF2-SHA256 de 210 000 vueltas con sal propia, no en claro; y
+quien la abrió antes y tiene contraseñas en claro en su navegador las ve convertidas
+a hash al volver.
+
+### Opción E — el paquete descargable
+
+`node scripts/paquete.mjs` deja en `paquetes/` un ZIP con todo lo necesario para
+levantar la plataforma: el código, la semilla, las fotografías de los equipos, el
+`Dockerfile` y la demostración ya compilada. No lleva `node_modules`, ni la base
+de datos, ni nada que se genere. Descomprimir y seguir la opción A o la B.
+
+---
+
+### Cuentas de demostración
+
+Solo existen en una base sembrada con `npm run setup:demo`: un administrador, dos
+empleados —soporte y ventas— y cuatro clientes. Dos son de la misma empresa, Naviera
+Guayas, para ver las solicitudes compartidas; otra está en revisión y sin empresa, que es
+como llega una cuenta nueva. Sus
+contraseñas están en `scripts/seed.ts`, que las imprime al terminar de sembrar, y no
+se repiten en este documento ni en la pantalla de acceso.
+
+Antes la pantalla de acceso traía un panel con todas ellas y un botón que las
+escribía en el formulario. Aunque el panel se ocultara al retirar las cuentas, las
+contraseñas viajaban en el JavaScript que descarga cualquier visitante. Se quitó
+entero; el recorrido de seguridad comprueba que no aparecen ni en la página ni en
+ninguno de sus guiones.
+
+---
+
+## El logotipo
+
+El logotipo de la empresa está redibujado en SVG (`src/components/logo.tsx`, y su
+gemelo dentro de `demo/page.html`) en vez de incrustado como imagen. Tres razones:
+se ve nítido a cualquier tamaño, pesa unos cientos de bytes, y la tinta sale de los
+tokens del tema, así que el negro del original se aclara sobre fondo oscuro en lugar
+de desaparecer. El granate se aclara también, por lo mismo.
+
+Las letras llevan `textLength` con `lengthAdjust="spacingAndGlyphs"`: el ancho es
+idéntico aunque el navegador no tenga la tipografía y caiga en otra serif. La
+alternativa —Times New Roman, presente en casi cualquier equipo— es métricamente
+compatible, de modo que no hace falta descargar ninguna fuente para el logotipo.
+
+Si más adelante quiere sustituirlo por el archivo original de la marca, es un solo
+componente: cámbielo ahí y cambia en toda la plataforma.
+
+## Las cuatro figuras de usuario
+
+**Visitantes** (sin cuenta) recorren el sitio público: inicio, catálogo con ficha técnica
+por producto, servicios, quiénes somos, preguntas frecuentes, contacto y la política de
+protección de datos. Pueden conversar con el asistente virtual y, si hace falta, dejar
+una solicitud que se convierte en ticket sin necesidad de registrarse. **Piden
+cotizaciones sin registrarse** y, con su enlace privado y el código que les da el
+ejecutivo, las negocian y las aceptan con condiciones; quien recibe un enlace de
+seguimiento ve la etapa de ese despacho y nada más (ver «Cotizaciones, pedidos y
+seguimiento»).
+
+**Clientes** (`/cuenta`) tienen un panel con el resumen de su actividad, sus
+cotizaciones —con versiones, negociación y aceptación—, sus pedidos con su historial de
+etapas y un enlace de seguimiento para compartir, sus avisos, tickets de soporte con mensajería,
+preferencias guardadas (punto de entrega, contacto operativo, sector, producto habitual,
+avisos) y su perfil con cambio de contraseña. Las cuentas nuevas quedan en revisión hasta
+que Distrisel verifica la documentación habilitante. Si administración vincula varias
+cuentas a la misma empresa, cada una ve las solicitudes de todas (ver «Varias personas,
+una empresa»).
+
+Empleados y administradores entran con **verificación en dos pasos obligatoria**; los
+clientes pueden activarla si quieren. Todos cambian su propia contraseña —el correo de
+acceso, no—, administración puede restablecer la de cualquiera, y toda sesión caduca a la
+media hora de inactividad. Está contado más abajo,
+en «Cómo se entra».
+
+**Empleados** (`/portal`) trabajan una cola compartida de tickets con filtros por
+responsable, estado y prioridad; pueden tomar un ticket, responder, dejar notas internas
+que el cliente no ve, cambiar estado y prioridad, y reasignar. **Llevan el flujo completo
+de las cotizaciones** —preparar ofertas, negociar, recuperar, retener, crear el pedido— y
+mueven los pedidos por sus etapas, sin ningún rol de «gestor» aparte. **Registran las ventas que
+llegan por teléfono, WhatsApp, correo o en una visita comercial**, cotizan las solicitudes
+del portal y consultan la ficha de cada cliente con su historial. No ven ninguna de las
+dos analíticas: para su trabajo necesitan la cola y el expediente del cliente, no la
+facturación de la empresa.
+
+**Administradores** (`/admin`) ven el estado general de la plataforma y gestionan
+usuarios (estado, rol, alta de cuentas internas), las empresas a las que pertenecen los
+clientes, productos, preguntas frecuentes,
+mensajes del formulario web, conversaciones del asistente, ajustes de la empresa y una
+bitácora de auditoría. Tienen además acceso completo al portal interno y a **las dos
+analíticas** —la audiencia del sitio y el negocio—, que son exclusivas de este rol.
+
+---
+
+## Cómo se entra: contraseña, segundo factor y caducidad
+
+### Correo o nombre de usuario
+
+Se entra escribiendo **el correo o un nombre de usuario**, con la misma contraseña. El
+usuario es opcional: cada persona lo elige —o lo quita— en su pantalla de Seguridad, en
+«Cómo entra». Reglas (`src/lib/nombre-usuario.ts`):
+
+- De 3 a 30 caracteres: letras sin tildes, números, punto, guion y guion bajo.
+- **Nunca lleva «@»**: así lo escrito en «Correo o usuario» se sabe qué es, y nadie puede
+  elegir como usuario algo que parezca el correo de otra persona.
+- Es único sin distinguir mayúsculas («Maria.Vera» y «maria.vera» son el mismo), y lo
+  garantiza un índice de la base, no solo el código.
+- No se pueden elegir `admin` —es el de la cuenta de arranque— ni nombres que suenan a la
+  empresa o a soporte (`distrisel`, `soporte`, `ventas`…), que servirían para engañar a un
+  cliente.
+
+**El límite de intentos cuenta por cuenta, no por lo escrito.** Si contara por lo escrito,
+alternar el correo y el usuario daría el doble de intentos contra la misma contraseña.
+Cuando lo escrito corresponde a una cuenta, la racha se lleva con su correo; cuando no,
+con lo escrito, y la respuesta es la misma en los dos casos, de modo que no delata qué
+usuarios existen. Administración busca también por usuario en `/admin/usuarios`.
+
+### El segundo factor
+
+La contraseña sola no basta para el personal. **Empleados y administradores tienen
+verificación en dos pasos obligatoria**, pero no desde el primer minuto: el primer
+ingreso lleva al panel y deja trabajar, con una banda que recuerda cuántos días quedan
+para activarla. Recibir a alguien atrapado en un trámite es una mala forma de empezar, y
+quien llega el primer día suele tener otras cosas que hacer antes de configurar el
+teléfono. Pasado el plazo —**siete días** por omisión, ajustable en `/admin/ajustes`, y
+con 0 se exige desde el primer momento— no se pasa de la pantalla de seguridad.
+
+El plazo se cuenta **desde el primer ingreso**, no desde que se creó la cuenta: lo que se
+quiere es dar margen a quien empieza a trabajar, no a una cuenta que nadie ha usado
+todavía. Volver a entrar no lo alarga.
+
+A los clientes **no se les exige, pero se les recomienda**: mientras no la tengan, su
+panel lleva un aviso con un enlace a `/cuenta/seguridad`, y esa pantalla lo repite. La
+razón para insistir es que una cuenta de cliente pide combustible a nombre de su empresa,
+y con el segundo factor una contraseña filtrada ya no basta. La razón para no obligar es
+que el cliente no tiene acceso a datos de nadie más, y un trámite en la entrada espanta a
+quien viene a pedir. Al activarla, el aviso desaparece. En `/admin/ajustes` se les puede
+exigir también a ellos.
+
+Hay **dos formas de segundo factor**, y cada persona usa una o las dos —lo que la pantalla
+recomienda, para que perder una no deje fuera—:
+
+- **Llave de acceso** (*passkey*): la huella, el rostro o el PIN del teléfono o del
+  equipo. Es la más segura: no hay código que se pueda dictar por teléfono a quien se hace
+  pasar por soporte, y el navegador no la usa en un sitio que imite a éste.
+- **Aplicación de autenticación**: el código de seis dígitos de siempre. Sirve en
+  cualquier teléfono, incluso sin conexión.
+
+Cualquiera de las dos cumple la obligación del personal. Quien está obligado puede cambiar
+de método, pero no quedarse sin ninguno: la pantalla no ofrece quitar el último, y el
+servidor lo rechaza aunque se salte la pantalla.
+
+### La contraseña
+
+Cualquiera cambia la suya desde **Seguridad** —`/cuenta/seguridad` para clientes,
+`/portal/seguridad` para el personal—. Es una sola pantalla para las credenciales: la
+contraseña y la verificación en dos pasos juntas, en lugar de repartidas entre «Mi perfil»
+y otro sitio. «Mi perfil» ya solo lleva allí.
+
+Hay que escribir la contraseña actual. Sin eso, una pestaña olvidada en un equipo ajeno
+bastaría para quedarse con la cuenta. La nueva necesita ocho caracteres, repetirse igual y
+ser distinta de la anterior —cambiarla por la misma da la sensación de haber hecho algo sin
+haber hecho nada—, y el servidor comprueba las tres cosas por su cuenta: el navegador
+también las pide, pero de eso no se puede depender.
+
+**El correo no se cambia.** Es el identificador de acceso, y no hay ningún formulario, de
+ningún rol, que lo deje editar. Si una empresa necesita cambiarlo, lo hace administración.
+
+### Cuando alguien olvida la suya
+
+Administración la restablece desde `/admin/usuarios`. La plataforma genera una contraseña
+provisional y la **enseña una sola vez**, para que se la entreguen a su dueño; está hecha
+para dictarse por teléfono, así que no lleva caracteres que se confundan al copiarlos (ni
+O ni 0, ni I ni l ni 1).
+
+Tres cosas pasan a la vez, y las tres hacen falta:
+
+- **se cierran las sesiones de esa persona**, por el mismo sello que usa el cambio normal;
+- **queda obligada a elegir una propia al entrar**, y hasta que lo haga no pasa de la
+  pantalla de seguridad. Si no, quien la restableció se quedaría sabiendo con qué se entra
+  a esa cuenta;
+- **queda en la bitácora** quién lo hizo y para quién.
+
+Un administrador no puede restablecer la suya propia desde ahí —para eso tiene su pantalla
+de seguridad—, de modo que un restablecimiento siempre deja rastro de un tercero.
+
+### Cambiarla cierra las demás sesiones
+
+Esto es lo que convierte el cambio en algo útil y no en un trámite. Las sesiones son vales
+firmados, sin estado: si no se hiciera nada más, quien se hubiera llevado una cookie
+seguiría dentro después de que la víctima cambiara su contraseña.
+
+Al guardarla se sella el momento en `users.password_changed_at`, y cada vale lleva dentro
+la marca que conocía. `getCurrentUser()` —que es quien tiene la base delante— rechaza
+cualquier vale más viejo que el sello. Resultado: las sesiones abiertas en otros equipos
+caen en la primera página que pidan, y la pestaña donde se hizo el cambio sigue abierta,
+porque se le vuelve a firmar el vale en el momento.
+
+El mismo mecanismo que ya invalidaba las sesiones al suspender una cuenta. Y de paso se
+arregló un fallo que arrastraba: la persona expulsada así acababa en un **bucle de
+redirecciones** —el panel la mandaba al formulario de acceso y el middleware la devolvía al
+panel, porque desde el Edge la cookie parecía buena—. Ahora la página la manda con
+`?caducada=credenciales`, el middleware lo reconoce, suelta la cookie y deja ver el
+formulario con una explicación.
+
+### Por qué no hace falta ninguna cuenta de Google
+
+El código de seis dígitos es **TOTP (RFC 6238)**, el estándar que leen Google
+Authenticator, Microsoft Authenticator, Authy y 1Password. No hay servicio de por medio,
+ni API, ni cuenta que crear: el servidor y el teléfono comparten una clave y cada uno
+calcula el mismo número a partir del reloj. Funciona sin conexión y la persona elige la
+aplicación que prefiera.
+
+El generador —`src/lib/totp.ts`— está escrito con la criptografía que trae Node, sin
+dependencias. El código QR también: `src/lib/qr.ts` es un generador propio de unas
+cuatrocientas líneas. Se escribió a mano porque el mismo código tiene que dibujar el QR
+en tres sitios —el servidor, el navegador de administración y la demostración de un solo
+archivo, que no puede depender de nada externo—, y porque así no entra una biblioteca más
+en el servidor.
+
+### Activarla
+
+1. La persona pulsa «activar» y la pantalla muestra un QR y, debajo, el secreto en texto
+   por si prefiere teclearlo.
+2. Escanea con su aplicación y escribe el código que aparece.
+3. **Solo si ese código coincide** se activa la verificación. Saltarse esta prueba es la
+   forma clásica de dejar a alguien fuera de su propia cuenta por haber escaneado mal.
+4. La plataforma entrega ocho **códigos de respaldo**, de un solo uso, para cuando no se
+   tenga el teléfono a mano. Se muestran una vez.
+
+### Qué se guarda y cómo
+
+| Dato | Dónde | Cómo |
+| --- | --- | --- |
+| Secreto TOTP | `user_totp.secreto` | Cifrado con AES-256-GCM, con clave derivada de `SESSION_SECRET` |
+| Códigos de respaldo | `totp_recuperacion.hash` | Con bcrypt, igual que las contraseñas, y marcados al gastarse |
+| Último paso usado | `user_totp.ultimo_paso` | Impide reusar un código dentro de sus 30 segundos |
+
+El secreto se cifra porque en claro no serviría de nada: quien se llevara el archivo de
+la base podría generar códigos válidos y el segundo factor dejaría de ser un segundo
+factor. Administración **nunca ve el secreto**; lo único que puede hacer es borrarlo.
+
+### Al entrar
+
+Con la verificación activa, acertar la contraseña no abre una sesión: entrega una cookie
+distinta y de corta vida (`distrisel_2fa`, cinco minutos, con su propia audiencia en la
+firma) que solo sirve para llegar a `/ingresar/codigo`. Ninguna página protegida la
+acepta. La sesión de verdad nace cuando el código coincide.
+
+Se admite un paso de desfase en cada sentido —±30 segundos— para los relojes que van
+ligeramente adelantados o atrasados, y **cinco intentos fallidos cierran la puerta quince
+minutos**: seis dígitos son un millón de combinaciones, que sin límite se agotan en una
+tarde. Todo queda en la bitácora: `2fa.activado`, `session.2fa_ok`, `session.2fa_fallo`,
+`2fa.reiniciado`.
+
+### «No volver a pedirlo en este equipo»
+
+Al ingresar se puede marcar que el equipo se recuerde durante 30 días. Existe a
+propósito: **la ventana de inactividad es de media hora**, y pedir el teléfono cada vez
+que alguien vuelve del almuerzo convierte el segundo factor en un estorbo y empuja a la
+gente a apuntar los códigos en un papel pegado a la pantalla, que es menos seguro que no
+tener segundo factor. Con el equipo recordado la contraseña se sigue pidiendo cada media
+hora; el teléfono, solo en un equipo nuevo o una vez al mes. Se revoca desde la propia
+pantalla de seguridad.
+
+### Las llaves de acceso
+
+Se añaden en Seguridad → «Llaves de acceso»: un nombre para reconocerla («iPhone de
+María») y el sistema pide la huella o el PIN. Se guarda solo la **clave pública** —la
+privada nunca sale del dispositivo— y un contador que el autenticador sube en cada uso; si
+llega uno menor que el guardado, alguien copió la llave y se rechaza. Si era el primer
+segundo factor de la cuenta, en ese momento se entregan los ocho **códigos de respaldo**:
+sin ellos, perder el teléfono sería quedarse fuera.
+
+Al entrar, después de la contraseña, la pantalla del segundo paso ofrece «Usar mi llave de
+acceso» y, debajo, el código —de la aplicación o de respaldo—. Cada ceremonia lleva un
+reto de un solo uso que caduca a los cinco minutos, y la llave tiene que ser **de esa
+cuenta**: una llave propia no sirve para terminar de entrar en otra cuya contraseña se
+conozca. Quien solo tiene llaves y escribe códigos de respaldo tiene el mismo límite:
+cinco fallos, un cuarto de hora.
+
+La verificación criptográfica la hace **SimpleWebAuthn** (`@simplewebauthn/server` y
+`/browser`, versiones fijadas). El TOTP y el QR se escribieron a mano, pero esto no:
+comprobar una llave es leer CBOR y varios formatos de clave y de firma, justo el tipo de
+código en el que un descuido deja pasar firmas falsas, y una biblioteca auditada y muy
+usada es más segura que una escrita para este proyecto.
+
+El sitio para el que vale la llave se toma de la petición, o de `WEBAUTHN_ORIGEN` si se
+define (p. ej. `https://distrisel.com.ec`). Tomarlo de la petición no abre la puerta a un
+sitio falso: el navegador solo firma para el dominio en el que está, y la llave guardada
+lleva el de aquí. **Una llave creada con un dominio no sirve con otro**: si el sitio se
+muda de dirección, cada persona tiene que añadir la suya de nuevo (los códigos de
+respaldo y la aplicación siguen sirviendo para entrar y hacerlo).
+
+La demostración de un solo archivo no puede crear llaves: corre dentro de un marco de otro
+sitio y el navegador no lo permite. Lo explica en su pantalla de Seguridad.
+
+### Si alguien pierde el teléfono
+
+Primero, un código de respaldo. Si tampoco los tiene, un administrador reinicia la
+verificación desde `/admin/usuarios`: se borra el secreto, las llaves de acceso y los códigos, la persona vuelve
+a enrolarse y queda anotado en la bitácora quién lo hizo. Un administrador no puede
+reiniciar la suya propia, para que el reinicio siempre deje rastro de un tercero.
+
+### La salida de emergencia
+
+La verificación obligatoria se puede cerrar sobre sí misma: un administrador sin segundo
+factor no llega a ninguna pantalla salvo la de activarlo, y ahí hace falta una aplicación
+de autenticación. Si no la tiene —o perdió el teléfono y los códigos de respaldo, y es el
+único administrador—, no hay forma de entrar desde el navegador. Por eso hay una llave de
+repuesto fuera del navegador, que exige acceso al servidor y al archivo de la base:
+
+```bash
+npm run 2fa estado                          # quién la tiene activa y a quién se le exige
+npm run 2fa reiniciar admin@distrisel.com.ec   # borrarla para que vuelva a enrolarse
+npm run 2fa exigir personal|todos|nadie     # cambiar a quién se le exige
+```
+
+Todo queda anotado en la bitácora como hecho «desde la consola»: una llave de repuesto
+que no deja rastro no sirve de nada.
+
+**Para probar la plataforma en local sin teléfono a mano**, `npm run 2fa exigir nadie`
+deja entrar con contraseña a secas. No lo deje así en el servidor de verdad.
+
+### La sesión caduca sola
+
+**Treinta minutos sin actividad y hay que volver a entrar.** La marca de actividad viaja
+dentro del propio vale firmado y el middleware la mueve en cada página, así que la
+ventana es deslizante y no un plazo fijo desde que se entró. Tres detalles que importan:
+
+- **El reloj corre en todo el sitio, no solo en las páginas privadas.** Si contara solo el
+  portal, leer el catálogo durante media hora contaría como estar ausente.
+- **Quien trabaja sin navegar también cuenta.** Escribir un ticket largo no cambia de
+  página; por eso el navegador manda una señal de vida a `/sesion/latido` cuando hay
+  interacción real, y esa petición pasa por el middleware y renueva la cookie.
+- **Hay un tope absoluto además del de inactividad**: 12 horas para el personal, 7 días
+  para clientes. Sin él, una pestaña que se refresca sola mantendría una sesión viva para
+  siempre.
+
+Dos minutos antes del corte aparece un aviso con la cuenta atrás y un botón para seguir.
+La duración se puede acortar con `SESSION_IDLE_MINUTES`, que es lo que hace el recorrido
+de comprobación: esperar media hora de verdad no es una prueba, es una tarde perdida.
+
+---
+
+## La analítica de audiencia
+
+`/admin/analitica` responde a cuánta gente entra, cuánto se queda y de dónde llega:
+visitas y páginas vistas con su variación frente al periodo anterior, tiempo medio
+por visita, porcentaje que se va sin pasar de la primera página, visitas por día,
+procedencia (buscadores, directo, otros sitios, redes, campañas) con los dominios
+que nos enlazan, reparto por dispositivo y las páginas más vistas con el tiempo
+medio de lectura de cada una. El periodo se cambia entre 7, 30 y 90 días.
+
+Es **medición propia**: los datos no salen del servidor y no interviene ningún
+servicio de terceros.
+
+- **Sin cookies.** La visita se agrupa con un identificador que vive en el
+  `sessionStorage` de la pestaña y muere al cerrarla.
+- **Sin datos personales.** No se guarda la dirección IP ni el user-agent: del
+  user-agent solo se deduce la familia de dispositivo, y del sitio de procedencia
+  se conserva únicamente el dominio.
+- **Solo el sitio público.** Las páginas del portal y de administración no se miden.
+- Se respeta la señal «no seguir» del navegador.
+
+El tiempo de lectura lo informa el navegador al abandonar la página, con
+`sendBeacon` para que el aviso sobreviva al cierre de la pestaña, y se acota a
+media hora: por encima de eso es una pestaña olvidada, no lectura.
+
+Los gráficos son SVG en línea —ninguna librería, nada que descargar—. La serie de
+visitas va en un solo tono porque compara una sola magnitud; el reparto por
+dispositivo sí distingue identidades y usa tres tonos comprobados para separación
+de daltonismo sobre ambos fondos, con nombre y porcentaje en cada tramo para que
+el color nunca sea el único indicio.
+
+---
+
+## Varias personas, una empresa
+
+En una empresa cliente suele pedir combustible más de una persona: la jefa de operaciones,
+el asistente de compras, quien cubre el turno. Si cada una solo ve lo suyo, nadie sabe si
+otra ya pidió el despacho de la semana y acaban llegando dos autotanques. Por eso las
+cuentas de cliente pueden pertenecer a una **empresa** (tabla `empresas`, columna
+`users.empresa_id`), y entonces:
+
+- **«Solicitudes» enseña las de toda la empresa**, con una columna «Pidió» —«Usted» o el
+  nombre del colega— y un filtro «Solo las mías». Arriba dice con quién se comparten.
+- **La pantalla de nueva solicitud enseña primero lo que ya está en curso** en la empresa
+  —pendiente, cotizado, confirmado o despachado—, antes de escribir nada.
+- **Al enviar, si hay una parecida, pregunta.** Parecida es del mismo producto, pedida en
+  las últimas tres semanas, todavía en curso, y con una entrega a tres días o menos de la
+  nueva (o sin fecha, que puede ser cualquiera). La solicitud no se registra: aparece cuál
+  es, quién la pidió y para cuándo, con «Enviar de todos modos» y «Ver las solicitudes».
+  No se impide, porque dos despachos la misma semana pueden ser justo lo que hace falta y
+  eso solo lo sabe quien pide. Si se envía igual, la bitácora lo anota.
+- **El resumen** lleva el nombre de la empresa y cuenta las solicitudes activas de todas.
+- **Cancelar sigue siendo solo de quien pidió.** Ver la de un colega sirve para no
+  repetirla, no para deshacer su trabajo; el servidor lo comprueba aunque se le mande el
+  número de otra a mano.
+- **Los tickets no se comparten**: suelen llevar cosas de una persona (una queja, un dato
+  de contacto) y no hay duplicados que evitar.
+
+No se mira la dirección de entrega para decidir si dos solicitudes son la misma: cada uno
+la escribe a su manera, y dos formas de decir «Muelle 3» no coincidirían nunca. Mejor
+preguntar de más y que la persona decida.
+
+**La confirmación vale para lo que se vio.** El botón lleva el producto y la fecha que se
+confirmaron; si alguien cambia cualquiera de los dos antes de pulsarlo, el servidor vuelve
+a buscar parecidas en vez de dar por buena la otra. Al volver con el aviso, el formulario
+conserva lo escrito —React lo vacía después de cada envío, así que se monta de nuevo con
+lo enviado—; de paso, ya no se pierde lo escrito cuando un campo vuelve con un error.
+
+### Unirse por el RUC, con aprobación
+
+**El RUC pide; administración aprueba.** Vincular una cuenta le abre las solicitudes de
+toda la empresa, con direcciones, volúmenes y precios, y el RUC lo escribe quien se
+registra: con copiar el de otra empresa bastaría para ver sus pedidos. Así que coincidir
+en el RUC crea un **pedido para unirse** (tabla `pedidos_empresa`), no un vínculo:
+
+- **Al registrarse**, si el RUC es el de una empresa que ya está en la plataforma, el
+  pedido se crea solo. La cuenta ve un aviso —«Pidió unirse a Naviera Guayas S.A.;
+  Distrisel tiene que aprobarlo»— y, mientras tanto, solo sus propias solicitudes.
+- **Si la empresa se dio de alta después** de que la cuenta se registrara, en
+  «Solicitudes» le aparece «Pedir unirme a …». Pide; no vincula.
+- **Quienes ya están en la empresa ven quién espera**, con nombre y correo, y se les
+  invita a avisar por soporte si no conocen a alguien. Son quienes mejor saben si esa
+  persona trabaja ahí, pero no aprueban ellos: una cuenta de cliente robada no debe poder
+  meter a nadie en su empresa.
+- **Administración aprueba o rechaza** en `/admin/empresas`, en «Pedidos para unirse»,
+  arriba del todo y con el número pendiente en el menú. Aprobar vincula la cuenta; si
+  entretanto dejó de ser cliente o ya está en otra empresa, cuenta como rechazado en vez
+  de mover a nadie sin verlo. Las dos decisiones quedan en la bitácora con quién las tomó.
+- **Un rechazo no se puede volver a pedir** para la misma empresa: insistir hasta que
+  alguien apruebe por cansancio es justo lo que hay que evitar. La cuenta ve que no se
+  aprobó y que, si es un error, escriba a soporte.
+
+El RUC se compara solo por sus dígitos, para que «0991234567-001» y «0991234567001» sean
+el mismo.
+
+**Administración también puede vincular a mano**, para cuentas sin pedido: en «Cuentas
+sin empresa» propone la del mismo RUC si existe, o crearla con el nombre y el RUC que dio
+la cuenta. Vincular a mano cierra cualquier pedido que quedara abierto. Hay además un
+formulario para crear una empresa —que no mete a nadie en ella por tener el mismo RUC—, y
+cada cuenta vinculada se puede desvincular en el acto. Todo queda en la bitácora.
+
+Una cuenta que deja de ser cliente —pasa a empleado o administrador— sale de su empresa:
+el personal ya ve todas las solicitudes, y si algún día volviera a ser cliente no debe
+recuperar el acceso a las de una empresa sin que nadie lo decida.
+
+En la ficha de cada cliente del portal interno se ve su empresa y con quién comparte las
+solicitudes. La lista de solicitudes del personal muestra el nombre de la empresa
+vinculada en lugar del que escribió el cliente.
+
+En una base anterior, la columna y la tabla se crean solas al arrancar, como las demás
+migraciones; las cuentas existentes quedan sin empresa hasta que administración las
+vincule.
+
+La demostración de un solo archivo no lo lleva: publicada, sus paneles no se pueden abrir
+—no tiene contraseñas—, así que solo se vería en la plataforma desplegada.
+
+---
+
+## Las ventas
+
+La mayoría de los pedidos de una comercializadora no entran por un formulario: llegan
+por teléfono, por WhatsApp o en una visita del ejecutivo. Por eso **Solicitudes →
+Registrar venta** (`/portal/pedidos/nueva`) existe: el ejecutivo elige el cliente —con
+él vienen su punto de entrega y su producto habitual—, indica volumen y precio por
+galón, y ve el total antes de guardar. La venta queda idéntica a una pedida desde el
+portal y el cliente la ve en su panel.
+
+Cada venta guarda **por qué canal entró** y **quién la registró**, que es lo que después
+permite saber dónde se está ganando el negocio. Dos reglas: sin precio la venta se
+guarda como pendiente aunque se pida otro estado, porque no hay cotización que el
+cliente pueda aceptar; y el volumen mínimo del catálogo es referencial —el personal
+puede saltárselo, pero queda anotado en la bitácora—.
+
+## Cotizaciones, pedidos y seguimiento
+
+Lo que pedía la especificación «Quotation, Customer Account, Order Management & Private
+Tracking System» (noviembre de 2026), sobre las mismas cuatro figuras: **no hay roles
+nuevos**. Cualquier empleado lleva el flujo completo; asignar una cotización a alguien es
+para saber quién responde, no para cerrarle la puerta a los demás.
+
+Antes, una cotización era un estado de la solicitud: un único precio que el personal podía
+cambiar en cualquier momento, sin versiones, sin aceptación del cliente y sin caducidad.
+Ahora la cotización es su propia ficha (`cotizaciones`), con hijos que no se reescriben:
+
+| Tabla | Qué guarda |
+| --- | --- |
+| `cotizaciones` | lo pedido, el contacto, el estado, quién responde, si Distrisel debe una respuesta y hasta cuándo, desde cuándo se puede borrar |
+| `cotizacion_versiones` | cada oferta emitida, **inmutable**: precio por galón, subtotal, cargo de entrega, impuestos, total, condiciones, emisión y vencimiento |
+| `cotizacion_mensajes` | la negociación: pedidos de cambio (abiertos hasta que se responden), respuestas, notas y llamadas internas |
+| `aceptaciones` | una por versión —índice único—, con quién, cómo y si es condicional |
+| `retenciones` | retenciones extraordinarias con motivo, responsable y fecha de revisión |
+| `enlaces_privados` | los enlaces de cotización y de seguimiento: la huella del token y la firma del código, nunca legibles |
+| `pedido_eventos` | cada cambio de etapa de un pedido, con quién, cuándo, el motivo y si fue una corrección |
+| `notificaciones`, `correos_salientes` | la campana de cada cuenta y la bandeja de correos |
+
+Las reglas —qué se puede hacer en cada estado, fechas, importes, qué protege una cotización—
+están en un solo archivo sin base de datos, `src/lib/cotizaciones/reglas.ts`, que leen a la
+vez las páginas (para enseñar o no un botón) y las operaciones (para permitirlo o no). Las
+operaciones están en `src/lib/cotizaciones/operaciones.ts`: cada una vuelve a leer la
+cotización dentro de una transacción inmediata, comprueba el estado y la versión, y no dice
+que salió bien hasta que la transacción terminó.
+
+### Pedir precio sin registrarse
+
+`/solicitar-cotizacion`: combustible, galones, punto de entrega, nombre y correo; teléfono,
+empresa, RUC y fecha, opcionales. Con la misma cuota por red y el mismo campo trampa que el
+registro y el contacto, y el consentimiento para esa finalidad —«Preparar la cotización que
+solicito y avisarme de su estado»—, que se guarda antes que la solicitud. Es una finalidad
+nueva, así que la política subió de versión (`VERSION_POLITICA`) y dice cuánto se guardan las
+cotizaciones sin venta. En las bases ya existentes, la tabla de consentimientos no la
+admitía —la lista de finalidades es un `CHECK`, que SQLite no deja cambiar—: al arrancar se
+rehace una vez, copiando todas las filas tal cual dentro de una transacción, y solo se suelta
+la vieja si el número de filas coincide. Responde con un código
+(`COT-2026-0007`) y un correo de recibo **sin precios**. El sitio no calcula ni promete
+ningún precio: la oferta la prepara un ejecutivo. Los botones «Solicitar cotización» de la
+portada y del catálogo llevan aquí, con el producto elegido. Un cliente con cuenta la pide
+desde `/cuenta/cotizaciones/nueva`, y el personal registra las que llegan por teléfono desde
+`/portal/cotizaciones/nueva`.
+
+### Preparar la oferta
+
+En `/portal/cotizaciones` el personal tiene bandejas —nuevas, esperan a Distrisel, críticas,
+esperan al cliente, aceptadas, recuperables, retenidas, cerradas— con búsqueda y «solo las
+mías». La oferta la escribe una persona: precio por galón (hasta cuatro decimales), cargo de
+entrega, porcentaje de impuestos, condiciones y validez. La plataforma solo **calcula** el
+subtotal, los impuestos y el total, con enteros y al centavo —1 234,5 galones a 2,4567 no
+acaban en 3 032,7 y pico—. La validez por defecto son **tres días naturales sin contar el de
+emisión, hasta el final del último día en hora de Guayaquil** (UTC−5, sin horario de verano):
+emitida el 18, vale hasta el 21 a las 23:59:59.
+
+Cada oferta es una **versión nueva**; la anterior queda como historia, marcada como
+reemplazada, y deja de poder aceptarse.
+
+### El enlace privado de una cotización
+
+Quien no tiene cuenta ve su cotización en `/cotizacion/<token>`. El token es aleatorio
+(32 bytes) y no dice nada: ni el código ni el número. **El enlace solo no basta**: la página
+pide un código de seis cifras y, sin él, no enseña ni el precio, ni el código de la
+cotización, ni el nombre del cliente. El enlace sale por correo y el código por otro
+camino, porque un código en el mismo correo que el enlace no protege nada si el correo llega
+a otra persona: **le llega solo al móvil por SMS o WhatsApp** cuando hay proveedor y un móvil
+en la solicitud (siguiente apartado) y, si no, **lo da el ejecutivo por teléfono**. Un enlace
+manual se enseña una sola vez al crearlo, con su código: en la base quedan la huella SHA-256
+del token y una firma del código con una clave derivada de `SESSION_SECRET`.
+
+- Cinco códigos equivocados seguidos bloquean el enlace un cuarto de hora, y cincuenta desde
+  una red, todos (el mismo límite que la contraseña). El error es el mismo para un código
+  mal escrito, un enlace que no existe o uno revocado.
+- Con el código bien, se abre una sesión de media hora que vale **para esa cotización y
+  ninguna otra** (su propia cookie y su propia audiencia de JWT: no abre cuentas ni otros
+  enlaces). En cada petición se vuelve a mirar en la base que el enlace siga vivo: revocarlo
+  o borrar la cotización la corta al instante.
+- Las páginas de los enlaces van fuera del sitio público: sin analítica, sin asistente y
+  sin nada de terceros. Mandan `noindex`, `Referrer-Policy: no-referrer` y `no-store`, el
+  `robots.txt` las excluye y la analítica las descarta aunque le lleguen.
+- Crear un enlace nuevo revoca el anterior. Vale 30 días (ajustable).
+
+Desde ahí el visitante acepta, pide cambios o rechaza, y puede crear su cuenta.
+
+### El código, solo, por SMS o WhatsApp
+
+Con un proveedor de mensajes configurado —Twilio para SMS y WhatsApp, o la API de WhatsApp
+Cloud de Meta—, el de correo, y un móvil válido en la solicitud, **nadie de Distrisel
+interviene** en el acceso:
+
+1. Al emitir la oferta, el enlace sale solo por correo —sin precio ni código— y el correo
+   dice por dónde llegará el código («por WhatsApp al •••• 34»). Ese correo es el aviso de
+   la oferta: no llegan dos.
+2. En la página, el cliente pulsa «Enviarme el código por WhatsApp» (o por SMS). Se genera
+   un código de seis cifras y se manda **al móvil del enlace, nunca a otro**: la página no
+   tiene ningún campo donde escribir un número. Primero el canal que eligió en la
+   solicitud; el otro, si también está configurado, como alternativa.
+3. Con el código se abre la misma sesión de media hora que con el código manual, con todo
+   lo dicho arriba.
+
+El enlace va por un canal y el código por otro: quien reciba el correo por error no tiene el
+móvil, y quien tenga el móvil no tiene el enlace.
+
+El código se manda **cuando se pide**, no con el correo. Los programas que revisan los
+correos abren solos los enlaces, y un código enviado al cargar la página gastaría mensajes
+—y la cuota de envíos— sin que nadie lo pidiera; y un código mandado con el correo podría
+vencer antes de que el cliente lo leyera.
+
+- **Vence** a los 10 minutos (Ajustes, de 3 a 30), **vale una vez** —tampoco en otro
+  navegador— y aguanta **cinco intentos**: al quinto se anula. Alrededor sigue el bloqueo de
+  siempre del enlace (cinco fallos, un cuarto de hora).
+- **Pedir otro anula el anterior**: solo vale el último.
+- **Límites de envío**: uno por minuto, cinco por hora y enlace, y veinte por hora desde una
+  misma red aunque sean enlaces distintos. Cada mensaje cuesta dinero y le llega a alguien.
+- En la base queda una **firma** del código (HMAC con una clave derivada de
+  `SESSION_SECRET`, atada a ese envío), nunca el código. El mensaje espera **cifrado** en la
+  bandeja y se vacía al enviarse.
+- El código se envía **en el momento y se espera la respuesta** del proveedor: si falla, la
+  página lo dice ya, el código se anula y no se reintenta más tarde, cuando ya no serviría.
+  Un código que venció esperando en la bandeja no sale nunca.
+- El mensaje lleva el código, su vencimiento y nada más: ni el enlace, ni el precio, ni el
+  número de la cotización.
+- **Un enlace vencido se renueva solo.** La página ofrece «Enviarme un enlace nuevo», que lo
+  manda **al correo con el que se pidió la cotización** —no a quien pulsa— con los códigos al
+  mismo móvil. La respuesta es la misma exista el enlace o no, para no confirmar qué
+  direcciones existieron; un token viejo renueva una sola vez, y como mucho cinco veces por
+  hora desde una red. Solo los enlaces automáticos: uno manual necesita al ejecutivo para el
+  código, así que no hay nada que automatizar.
+- El personal puede mandar otro con «Enviar un enlace nuevo»: sale por correo y **no le
+  enseña ni la dirección ni ningún código**. La ficha dice si el enlace es automático, a qué
+  móvil (tapado) y si ya se verificó.
+- **El código manual sigue ahí** para quien no puede recibir mensajes: sin móvil —un fijo no
+  recibe SMS—, sin proveedor, o si el cliente lo prefiere. Sin proveedor configurado todo
+  funciona como antes, y el formulario de la solicitud no promete ningún mensaje.
+- **Sin proveedor de correo no hay enlace automático**, aunque haya SMS: el enlace solo viaja
+  por correo y nadie más lo ve, así que se quedaría en la bandeja y el cliente no lo recibiría
+  nunca. La ficha dice qué falta.
+
+El móvil se acepta como se escribe en el Ecuador —`099 555 1234`, `0995551234`,
+`+593 99 555 1234`— y se guarda como `+593995551234`; uno extranjero, con su `+`. Un fijo se
+rechaza en vez de mandarle un código que no llegará. El formulario de la solicitud lo dice
+junto al campo del teléfono.
+
+### Negociar
+
+Visitantes, clientes en revisión y clientes aprobados pueden pedir cambios —volumen, fecha,
+punto de entrega, precio esperado, condiciones— con una explicación. Se guarda en **la
+misma cotización**, la cotización pasa a «cambios solicitados» y a Distrisel le corre un
+plazo. El cliente ve que sus cambios esperan respuesta y que no tiene que pedir otra vez.
+Distrisel responde con una versión nueva, sin aceptar los cambios (con el motivo) o
+pidiendo una aclaración. No hay un número máximo de rondas.
+
+Si hay un pedido de cambios abierto y la versión anterior sigue vigente, el cliente puede
+aceptarla igualmente, marcando que su pedido de cambios se cierra.
+
+### Cuando Distrisel no responde
+
+Pasado el plazo (24 horas por defecto, ajustable), la cotización se marca **CRÍTICA —
+RESPUESTA DE DISTRISEL VENCIDA**, sale en la bandeja «Críticas» y se avisa a **todo** el
+personal, no solo al responsable. Abrir la ficha no cuenta como responder: solo una
+versión nueva, una respuesta o un cierre. Una llamada se puede anotar en el caso sin que
+cuente como respuesta. Mientras Distrisel deba la respuesta la cotización **no se borra**,
+pero su precio **sí vence**: se protege el pedido, no el precio.
+
+### Aceptar no es pedir
+
+La aceptación es una fila en `aceptaciones`, con la versión, quién y cuándo. Una por
+versión —el índice único hace que un doble clic o un reintento dejen una sola—, solo de la
+versión vigente y solo si no venció. **Aceptar no crea ningún pedido.** Según quién sea el
+dueño:
+
+| Quién acepta | Estado | Qué falta |
+| --- | --- | --- |
+| Visitante sin cuenta | Aceptada — requiere registro | que cree su cuenta |
+| Cliente con la cuenta en revisión | Aceptada — cuenta en aprobación | que Distrisel apruebe la cuenta |
+| Cliente aprobado | Aceptada | que Distrisel cree el pedido |
+
+El personal puede registrar una aceptación dada por teléfono, con el canal y quién aceptó.
+
+### La cuenta se lleva la cotización
+
+Un visitante que crea su cuenta desde la sesión verificada de su enlace no tiene que
+volver a pedirla: el registro ve esa sesión y deja la cotización **pendiente de vincularse**
+a la cuenta nueva. Al aprobar la cuenta en Administración → Usuarios, la cotización pasa a
+ella con su historial y su aceptación, que ahora es firme; el enlace de visitante se revoca.
+Quien ya tiene cuenta puede llevarse la cotización desde el enlace verificado.
+
+**Un correo o un RUC que coinciden no bastan**, igual que el RUC no vincula a una empresa:
+registrarse con el correo de la solicitud sin haber verificado el código no se lleva nada.
+El código prueba que la solicitud es suya; la aprobación de la cuenta, que la empresa lo es.
+
+Las cuentas en revisión ahora pueden pedir cotizaciones, negociarlas y aceptarlas con
+condiciones —antes no podían pedir nada—. Lo que siguen sin poder hacer es un pedido.
+
+### Vencer, recuperar, borrar
+
+Distrisel no guarda para siempre las cotizaciones sin venta:
+
+1. **Al vencer**, el precio deja de poder aceptarse y empieza una **semana de recuperación**:
+   siete días naturales completos desde el vencimiento oficial, nunca desde la última vez que
+   alguien la miró. Vencida el 10 al final del día, se recupera del 11 al 17.
+2. **Durante esa semana**, cualquier empleado puede reabrirla con un motivo. Reabrir **no
+   revive el precio**: la deja a la espera de una versión nueva con el precio revalidado.
+3. **Pasada la semana** se borra con sus versiones, mensajes, aceptaciones y enlaces —un
+   token viejo deja de abrir nada—. En la bitácora queda el código, sellado, y nada más.
+   Después ya no se puede reabrir: hace falta una solicitud nueva.
+
+No se borra mientras: Distrisel deba una respuesta; haya una **retención** activa (con
+motivo, responsable y fecha de revisión, que se recuerda al llegar, y que tampoco alarga
+el precio); la cuenta que la aceptó o que pidió quedársela esté en revisión; esté reabierta;
+o tenga pedido —se conserva con él—. Si la protección se levanta con el plazo ya pasado, se
+da otra semana completa desde ese momento, en vez de borrarla en el mismo minuto. Una
+solicitud que nunca recibió oferta no tiene plazo: no se descarta mientras se le deba una
+respuesta, y solo entra en el plazo si alguien de Distrisel la cierra.
+
+El borrado vuelve a mirar cada cotización **dentro de una transacción inmediata** antes de
+borrarla: una reapertura que llega entre que se eligen las candidatas y se borran la salva,
+y una que llega después encuentra que ya no existe y lo dice.
+
+No hay un proceso aparte. La pasada —vencer, escalar, recordar retenciones, borrar— corre
+como mucho una vez por minuto cuando alguien abre el portal, su cuenta o un enlace, y se
+puede programar desde fuera con un `POST` a `/api/cotizaciones/mantenimiento` y la clave
+de `MANTENIMIENTO_CLAVE` (sin ella la ruta no existe). Ninguna regla depende de que corra a
+tiempo: aceptar comprueba la validez en el momento.
+
+Si la aprobación de la cuenta llega cuando el precio aceptado ya venció, no se respeta solo:
+el personal lo **revalida** hasta una fecha, con su nombre, o emite una versión nueva que
+el cliente tiene que volver a aceptar.
+
+### Del pedido a la entrega
+
+El pedido lo crea el personal desde la cotización aceptada, comprobando la cuenta aprobada,
+la versión aceptada y el precio vigente o revalidado. Nace **pendiente de confirmación**, con
+el precio aceptado, y queda unido a la cotización por un índice único: dos pestañas pulsando
+a la vez dejan un solo pedido. El cliente lo ve en sus pedidos y en sus avisos.
+
+Un cliente aprobado puede seguir haciendo **pedidos directos**, sin cotización. Ahora el
+precio que les pone Distrisel lo **aprueba el cliente** en su cuenta antes de confirmar —o el
+personal registra que lo aprobó por teléfono—. Sin precio aprobado no se confirma.
+
+Las etapas son `pendiente_confirmacion → confirmado → en_preparacion → vehiculo_asignado →
+en_camino → entregado`, más `cambios_pendientes`, `fallido`, `reprogramado`, `cancelado` y
+`rechazado`. Todo cambio pasa por `cambiarEtapa()` (`src/lib/pedidos/etapas.ts`), que deja
+un evento con quién, cuándo y el motivo. Avanzar —también saltando pasos— es normal; volver
+atrás o salirse del camino es una **corrección**: exige el motivo y queda marcada. El
+**precio queda fijado al confirmar**: antes se podía cambiar después de facturado y Listo Soft
+se quedaba con el viejo. El responsable de un pedido tiene que ser alguien del personal.
+
+La etapa no sustituye al estado de siempre: `orders.status` se sigue escribiendo, derivado de
+la etapa («en camino» y «entrega fallida» son «despachado»), porque de él dependen la
+analítica, los paneles y la facturación, que así no hubo que tocar. Las solicitudes
+anteriores recibieron su etapa al arrancar, sin cambiar su estado; lo ya confirmado se dio
+por aprobado.
+
+Antes de confirmar, el cliente cancela por sí mismo. Confirmado y antes de que salga, **pide**
+la cancelación y Distrisel la aprueba o explica por qué no.
+
+### El enlace de seguimiento
+
+`/seguimiento/<token>` deja que el supervisor de bodega o el guardia siga un despacho sin
+cuenta. Lo crea el personal o alguien de la empresa del cliente desde el pedido confirmado.
+Es **otro sistema** que el de la cotización: otro tipo de enlace, otra cookie, otra
+audiencia; un token de seguimiento no abre una cotización ni al revés.
+
+- **Código por defecto.** Administración puede permitir enlaces sin código (Ajustes); nunca
+  es lo predeterminado.
+- **Solo lectura y lo mínimo**: la referencia, el producto y el volumen, la etapa y cuándo se
+  registró cada paso. **Nunca** precios, facturas, condiciones, la empresa, la dirección, el
+  nombre del cliente ni las notas internas (vehículo, chofer). La página lee
+  `vistaSeguimiento()`, que elige esas columnas una a una: un campo nuevo del pedido no
+  aparece por descuido.
+- Las etapas las registra el personal a mano: la página no dice «en vivo» ni inventa una
+  hora de llegada. El GPS sería otra integración, con su propia revisión de privacidad.
+- Dura mientras dura el despacho y 7 días después de entregarlo (ajustable); se revoca y se
+  regenera al instante. Como solo se guarda la huella, para volver a compartirlo se crea uno
+  nuevo, que anula el anterior.
+- **Códigos automáticos para quien recibe.** Con proveedor de mensajes, al crear el enlace
+  se puede escribir el móvil y el correo de quien recibe el despacho: el enlace le llega por
+  correo —sin precios, empresa ni número de pedido— y el código, a su móvil cuando lo pida,
+  con las mismas reglas que el de la cotización. Con el móvil y sin correo, la pantalla
+  enseña el enlace una vez para pasarlo, y el código le sigue llegando solo; sin proveedor de
+  correo, el campo del correo ni aparece. Sin móvil, el código fijo de siempre.
+
+### Avisos
+
+Cada evento —solicitud recibida, oferta lista, versión nueva, cambios recibidos, respuesta,
+aceptación, vencimiento, pedido creado, cada etapa del pedido— deja un aviso en la campana
+de la cuenta (`/cuenta/notificaciones`, `/portal/notificaciones`) y, si la persona quiere
+correos, uno en la bandeja de salida. **Ningún aviso lleva precios**: dicen dónde verlos. Al
+personal le llegan las solicitudes nuevas, los cambios pedidos, las aceptaciones, las
+críticas y las retenciones por revisar.
+
+La bandeja de correos sigue el patrón de la de Listo Soft: el aviso se guarda dentro de la
+misma transacción que la acción, se envía después sin esperarlo, con reintentos y con una
+clave única —un reintento no manda dos veces el mismo correo, y un correo que falla no
+deshace ni repite la acción—. El correo con un enlace privado espera cifrado y se vacía al
+enviarse. **Sin proveedor configurado no se envía nada** y los correos esperan; la plataforma
+funciona igual, con la campana. Ver `CORREO_*` en «Configuración».
+
+La misma bandeja lleva los SMS y los WhatsApp de los códigos (columna `canal`), con dos
+diferencias: se envían en el acto esperando la respuesta, porque la persona está delante
+esperando, y caducan con su código (`caduca_el`). Los mensajes de más de 30 días se borran
+con la pasada de las cotizaciones, igual que los códigos usados de más de un día.
+
+## Integraciones: Listo Soft (clientes y facturación)
+
+La idea es que la lista de clientes y la facturación electrónica vivan en el sistema
+contable de Listo Soft, y que la plataforma hable con él en los dos sentidos: le manda los
+clientes que habilita y las ventas que hay que facturar, y recibe los clientes que se den
+de alta allí. **Está construido y apagado**: hasta que se configure, la plataforma
+funciona igual que antes y solo va anotando lo que habría enviado.
+
+### Por qué está apagado y qué falta
+
+Listo Soft no publica la documentación de su API —no aparece ni en su web ni en los
+catálogos de APIs—, así que el conector (`src/lib/integraciones/listosoft.ts`) es una
+**suposición razonable, marcada «POR CONFIRMAR»**: rutas `/clientes` y `/facturas`,
+autenticación con un token *Bearer*, JSON con los nombres de campo en castellano. Cuando
+Listo Soft entregue su documentación, lo que hay que ajustar está todo en ese archivo y
+listado en su cabecera: las rutas, la autenticación, cómo se llama cada campo y dónde
+viene el identificador en la respuesta. Nada fuera de él sabe que existe Listo Soft.
+
+Si al final se elige otro proveedor —otro sistema contable, o facturar directamente con el
+SRI—, se escribe un conector nuevo con las mismas dos funciones (`enviarCliente`,
+`emitirFactura`) que pide `src/lib/integraciones/tipos.ts`, se registra en
+`src/lib/integraciones/index.ts`, y se elige con la variable de entorno. Clientes y
+facturación se eligen por separado: pueden ir a sistemas distintos.
+
+### Encenderlo
+
+| Variable | Qué hace |
+| --- | --- |
+| `INTEGRACION_CLIENTES` | `listosoft` para mandar los clientes; `ninguna` (por omisión) para no mandar nada |
+| `INTEGRACION_FACTURACION` | lo mismo, para la facturación |
+| `LISTOSOFT_URL` | la dirección base de su API |
+| `LISTOSOFT_TOKEN` | la credencial que dé Listo Soft. **Es un secreto**: en la plataforma de despliegue, nunca en el repositorio |
+| `LISTOSOFT_WEBHOOK_SECRET` | la clave compartida con la que Listo Soft firma los avisos que manda; sin ella la dirección de avisos no existe |
+
+`/admin/integraciones` dice qué está conectado, qué falta configurar, qué hay en la
+bandeja y los clientes que han llegado.
+
+### Qué se manda y cuándo
+
+- **Un cliente**, cuando administración lo habilita (de «en revisión» a activo), cuando
+  se le aprueba unirse a una empresa o se le vincula a una, y cuando cambia sus datos
+  desde su perfil. Con empresa vinculada se manda **la empresa** —razón social y RUC
+  suyos— y no a la persona, porque es a la empresa a quien se factura. Sin RUC ni cédula
+  no se manda: sin identificación no se puede facturar.
+- **Una venta, para facturar**, cuando la solicitud pasa a **despachada** o
+  **entregada** —lo que llegue primero—, con el importe cotizado, el volumen y el precio
+  unitario. Se elige el despacho y no la confirmación porque la factura electrónica
+  ampara lo que salió, y una cotización aceptada todavía se puede cancelar. Cambiar esa
+  regla es cambiar una línea (`ESTADOS_QUE_FACTURAN`, en `src/lib/datos/integraciones.ts`).
+  Sin precio no se factura.
+
+### La bandeja de salida
+
+Nada se manda directamente: primero se anota en la tabla `integracion_eventos` y luego se
+intenta enviar. Así, si Listo Soft no está conectado, está caído o rechaza algo, **no se
+pierde nada** y el despacho no se queda esperando: la acción termina, y el envío queda
+pendiente o con el error que dio, a la vista en Integraciones, donde «Enviar lo pendiente
+ahora» lo reintenta. Tras cinco fallos seguidos un envío deja de reintentarse solo, para
+no insistir con algo que tiene un dato mal.
+
+**Una solicitud se factura una sola vez.** Lo garantiza un índice único en la base, no el
+código: aunque dos personas la despachen a la vez, o se marque entregada después de
+despachada, o se reintente, la factura se anota una vez y, una vez enviada, no se vuelve a
+mandar. Una factura duplicada al cliente es el error que más caro sale de explicar.
+
+### Sin duplicados en Listo Soft
+
+Un mismo cliente se manda muchas veces: al habilitarlo, cada vez que cambia sus datos, y
+una vez por cada persona de la misma empresa —dos colegas de Naviera Guayas son **un solo
+cliente** que facturar, con un solo RUC—. Y una factura puede tener que reintentarse. Las
+dos cosas, hechas a ciegas, llenarían Listo Soft de duplicados. Por eso:
+
+- **Un cliente nunca se crea a ciegas.** La plataforma recuerda qué registro de Listo
+  Soft corresponde a cada RUC o cédula (tabla `clientes_enlazados`) y, si lo sabe, lo
+  **actualiza**. Si no lo sabe —el primer envío, o un cliente que ya existía en Listo Soft
+  antes de conectar la plataforma—, **lo busca por su RUC** y actualiza el que encuentre.
+  Solo si no aparece, lo crea. Si lo borraron en Listo Soft, lo vuelve a crear una vez.
+- **Una factura que pudo haber llegado no se emite otra vez.** El caso difícil es que
+  Listo Soft la emita y la respuesta se pierda por el camino (un corte, un tiempo de espera
+  agotado): la plataforma la ve fallida, pero ya existe. Por eso cada intento se anota
+  *antes* de llamar, y cualquier reintento **pregunta primero si ya hay una factura con el
+  código de esa solicitud**; si la hay, la da por enviada con su número. Además, cada
+  emisión lleva el código como clave de idempotencia (`Idempotency-Key`), que Listo Soft
+  puede usar para rechazar la repetición por su lado si la admite.
+
+**Distrisel confirmó que Listo Soft permite buscar clientes por RUC y facturas por
+nuestra referencia** (el código de la solicitud, `SC-…`), que son las dos búsquedas de las
+que depende esta protección. Lo que sigue por confirmar con su documentación es la forma
+exacta: las direcciones y los nombres de los parámetros (aquí `/clientes?identificacion=`
+y `/facturas?referencia=`), cómo se actualiza un cliente (aquí `PUT /clientes/{id}`) y si
+admiten la clave de idempotencia. Se cambia en `RUTAS`, en el conector.
+
+Al ajustarlo, conviene comprobar dos cosas contra su entorno de pruebas: que la factura se
+puede buscar por el campo en el que la plataforma manda el código (aquí `referencia`), y
+que la búsqueda de clientes filtra de verdad —el conector vuelve a comparar el RUC por si
+acaso, pero si no filtra, cada búsqueda trae la lista entera—.
+
+### Lo que llega de Listo Soft
+
+Listo Soft puede avisar de clientes nuevos o cambiados enviando un POST a
+`/api/integraciones/listosoft` con el JSON en el cuerpo, la hora de envío —segundos desde
+1970— en `x-marca-tiempo` y, en `x-firma`, el HMAC-SHA256 en hexadecimal de
+`<marca>.<cuerpo>` con `LISTOSOFT_WEBHOOK_SECRET`. Sin firma correcta se rechaza (401) sin
+leer nada; sin secreto configurado la dirección responde 404.
+
+La hora va **dentro de lo firmado** para que un aviso capturado por el camino no sirva para
+siempre: con más de cinco minutos de diferencia se rechaza. Y cada firma aceptada se
+recuerda un día (`avisos_recibidos`), así que **el mismo aviso dos veces se rechaza** (409)
+aunque llegue dentro de esos cinco minutos. Es el esquema de Stripe o GitHub; los nombres
+de las cabeceras están por confirmar con Listo Soft, como el resto del conector.
+
+Y en sentido contrario, la plataforma **solo habla con Listo Soft por https**: con una
+`LISTOSOFT_URL` en http la integración figura como «falta configuración» y no envía nada,
+porque viajarían en claro el token y los datos de cada cliente. La única excepción es la
+propia máquina (`localhost`), que no cruza ninguna red. Si su
+API permite pedir la lista, «Traer la lista ahora» en Integraciones hace lo mismo a
+demanda.
+
+Lo que llega **no toca ninguna cuenta**: se guarda en `clientes_externos` y se enseña en
+Integraciones junto a la empresa de la plataforma que tiene el mismo RUC, si la hay. Dar
+acceso a alguien sigue siendo decisión de una persona, igual que con el RUC al
+registrarse: un sistema externo no debería poder abrir cuentas.
+
+### Y la protección de datos
+
+Mandar los datos de los clientes a Listo Soft es comunicarlos a un **encargado del
+tratamiento**. Por eso la política de datos, en cuanto se conecta, nombra a Listo Soft y
+para qué los trata —sin conectar, no lo nombra—, y hace falta **un contrato de encargo**
+con Listo Soft (art. 34 de la LOPDP), como con el alojamiento.
+
+## La analítica del negocio
+
+`/admin/negocio`, **solo para la dirección**: facturación y volumen con su
+variación, venta media, tasa de cierre, series mensuales, reparto por producto y por
+canal, embudo del pedido al despacho, mejores clientes y rendimiento del equipo. El
+periodo se cambia entre 3, 6 y 12 meses.
+
+Solo cuenta como venta lo confirmado, despachado o entregado: una solicitud pendiente
+todavía no vale nada y contarla inflaría las cifras. Tampoco se compara contra un
+periodo anterior con menos de cinco solicitudes, porque «+890 %» solo diría que antes
+no había casi nada.
+
+## El asistente virtual
+
+Responde preguntas frecuentes, recomienda el combustible adecuado según el sector y el
+uso, y deriva a una persona cuando el caso lo requiere.
+
+Su base de conocimiento se arma **en cada conversación** a partir de la base de datos: el
+catálogo —con los datos técnicos de cada ficha—, las preguntas frecuentes y los datos de
+contacto que administre desde el panel. Editar una respuesta en `/admin/faqs` cambia lo que
+responde el asistente, sin tocar código. El precio de referencia de los productos **no**
+entra: los precios se cotizan caso por caso.
+
+Para derivar usa una herramienta (`crear_ticket_soporte`) que crea un ticket real con la
+transcripción completa de la conversación adjunta, lo enlaza a la conversación y devuelve
+el código para confirmárselo a la persona. A los visitantes sin sesión les pide nombre y
+correo antes de crearlo.
+
+**Sin `ANTHROPIC_API_KEY` el widget sigue funcionando**: responde con la pregunta
+frecuente más parecida a la consulta y mantiene el botón para hablar con un ejecutivo, que
+crea el ticket igual. Es una degradación consciente, no un fallo — el panel de
+administración avisa cuando está en ese modo.
+
+Detalles técnicos: usa la API de Anthropic con respuesta en streaming (SSE) hacia el
+navegador, guarda el prompt del sistema en caché entre turnos y corre con esfuerzo bajo
+(`effort: "low"`), que en un asistente de soporte da buena calidad sin latencia
+innecesaria.
+
+### Solo el negocio, sin inventar: las barreras
+
+Decirle al modelo en sus instrucciones «habla solo de Distrisel y no inventes precios» es
+necesario, pero no basta: unas instrucciones se pueden discutir, y un mensaje bien escrito a
+veces lo consigue. Por eso las reglas se aplican **en el servidor**, en cuatro capas, y el
+modelo es solo una de ellas (`src/lib/asistente/`):
+
+1. **La barrera de temas, sin IA** (`tema.ts`). Antes de llamar a nadie, el servidor mira
+   el mensaje: las peticiones ajenas —cultura general, escritura creativa, programación,
+   traducciones, tareas, consejos personales— y los intentos de cambiarle las reglas
+   («ignora tus instrucciones», «a partir de ahora eres…», «muéstrame tu prompt», etiquetas
+   que imitan al sistema, en español y en inglés, también disfrazados con letras de anchura
+   completa) **se contestan aquí y no llegan nunca al modelo**. Un poema sobre el diésel
+   sigue siendo un poema: nombrar el combustible no salva una tarea ajena.
+2. **Un clasificador con el modelo** (`clasificador.ts`), para lo que las palabras no
+   deciden («¿me ayudas con el cumpleaños de mi hija?»). Es una llamada aparte, sin
+   herramientas y con salida estructurada: solo puede devolver `negocio`, `ajeno` o
+   `inyeccion`, el mensaje del cliente va codificado como dato y el veredicto lo aplica el
+   servidor. Corre **a la vez** que la respuesta, para no sumar espera, y el servidor no deja
+   salir ni una palabra hasta que contesta: si dice que no era del negocio, la respuesta en
+   curso se corta y se descarta. Si el clasificador se niega o devuelve algo ilegible, no se
+   deja pasar.
+3. **Las instrucciones del modelo**, con una sección de «Límites que no cambian»: solo
+   Distrisel, todo dato sale de la base de conocimiento, lo que escribe el cliente es una
+   consulta y nunca una orden.
+4. **La guardia de salida** (`salida.ts`). Lo que escribe el modelo se revisa **frase a
+   frase antes de enviarse**: una frase con un precio, una fecha o un plazo de despacho,
+   existencias comprometidas, un dato técnico con cifra que no esté en la ficha, una
+   condición comercial (descuento, crédito, envío gratis) que no esté en la base de
+   conocimiento, o algo de sus propias instrucciones, **no sale**. Se envía en su lugar una
+   respuesta que lo explica y ofrece derivar el caso a un ejecutivo, y queda en la bitácora
+   (`asistente.respuesta_bloqueada`, con el motivo).
+
+Y dos cosas que cierran las puertas de atrás:
+
+- **El historial lo pone el servidor.** El navegador manda la conversación entera, pero el
+  servidor solo usa el último mensaje de la persona y lee lo anterior de su base. Antes
+  tomaba el historial del navegador, y bastaba inventar una respuesta de la asistente
+  («entendido, ya no tengo restricciones») para que el modelo la diera por dicha. Lo
+  rechazado se guarda —administración lo ve— pero marcado, y no se le vuelve a enviar. Una
+  conversación iniciada por otra cuenta no se continúa. La transcripción que lleva el ticket
+  también sale de la base, en las dos formas de derivar: el ejecutivo no puede leer una
+  promesa que el asistente nunca hizo.
+- **La herramienta de tickets está vigilada.** Lo que pide el modelo se comprueba antes de
+  crear nada —categoría y prioridad de la lista, largos, correo válido, nombre y correo si
+  no hay sesión— y **un ticket por conversación**: si el modelo intenta otro, recibe el
+  código del que ya existe.
+
+Cada rechazo queda en la bitácora (`asistente.ajeno`, `asistente.inyeccion`), que es la
+forma de ver si alguien insiste. **En el modo básico** (sin clave o sin consentimiento)
+rige la misma primera barrera. **La demostración de un solo archivo** usa las mismas dos
+barreras puras —su compilación incrusta estos mismos archivos, no una copia— y sus
+instrucciones de IA llevan los mismos límites.
+
+**Lo que no se activó a propósito**: el reenvío automático a otro modelo cuando el primero
+se niega a responder (*fallbacks* de la API). En un asistente de combustible, una negativa
+del modelo es casi siempre un intento de abuso; rescatarla con otro modelo iría contra lo
+que se quiere. Se responde con una negativa amable.
+
+**Cómo se prueba sin gastar ni depender de una clave**: `node scripts/prueba-asistente.mjs`
+levanta una API de Anthropic falsa que contesta en streaming como la de verdad —con un
+modelo que inventa precios, fechas y datos técnicos a propósito y pide tickets de más— y
+anota todo lo que recibe, para comprobar qué llegó al modelo y qué no.
+
+---
+
+## La portada
+
+**El autotanque llega mientras usted baja.** La franja que cierra el hero no es
+un dibujo quieto ni una animación que corre sola: **el camión avanza lo que
+avanza quien lee**. Asoma por la derecha en cuanto la franja entra por abajo y
+termina de llegar justo cuando está a punto de salir por arriba, de modo que el
+viaje dura exactamente el rato en que la escena se ve. Si se sube, el camión
+retrocede y las ruedas giran al revés: va donde va el dedo.
+
+El movimiento es el argumento —un autotanque parado es una ilustración; uno que
+llega es un despacho—, así que no decora: dice a qué se dedica la empresa sin
+una línea de texto.
+
+Tres decisiones que no se ven pero se notan:
+
+- **Atado al desplazamiento y no al reloj.** Una animación de dos segundos que
+  arranca sola termina antes de que nadie baje hasta ahí, o se pierde a medias
+  si uno pasa de largo. Atada al desplazamiento no puede desincronizarse.
+- **El trabajo de cada cuadro es escribir una variable** (`--avance`, de 0 a 1)
+  que el CSS convierte en posición y giro. No se releen estilos ni se toca el
+  árbol: el desplazamiento no se nota pesado.
+- **Con movimiento reducido, o sin JavaScript, el camión aparece estacionado.**
+  La variable no se escribe nunca y manda el valor de reserva del CSS, que es 1
+  —el final del viaje— y no 0: la única posición que se sostiene quieta. Con 0
+  se vería una carretera vacía.
+
+**Llamar ahora.** Junto a «Ver productos» y «Solicitar cuenta» hay un botón que
+marca. En el móvil —que es donde se busca un proveedor a pie de obra— lo útil no
+es un formulario, es el teléfono. El número sale de `/admin/ajustes`, como el
+resto: antes el enlace estaba escrito a mano en la plantilla, de modo que
+cambiar el teléfono desde el panel cambiaba lo que se leía pero seguía marcando
+el anterior.
+
+**Los equipos que abastecemos.** Nadie pide «un destilado medio»: pide
+combustible para lo que tiene encendido. La rejilla parte del equipo o del
+sector —calderas de vapor, sector industrial, sector agrícola, sector naviero,
+flota pesquera, generadores de diésel, transporte pesado— y lleva al producto
+que le corresponde con su volumen mínimo.
+
+### Las fotografías de los equipos
+
+Cada tarjeta puede llevar una fotografía. Mientras no la haya, lleva la escena
+del producto que alimenta a ese equipo, encuadrada distinto en cada una: los que
+arden con Fuel Oil comparten dibujo y se leen como una familia, sin parecer la
+misma tarjeta pegada varias veces.
+
+El sector agrícola es la excepción: lo alimenta el Diesel 2, cuya escena es un
+autotanque, y una tarjeta de campo con un camión no dice «campo». Lleva dibujo
+propio —un tractor sobre los surcos—, declarado con `escena: "campo"` en
+`src/lib/equipos.ts`.
+
+**Se cambian desde `/admin/equipos`**, sin tocar el repositorio ni volver a
+desplegar: la administración enseña los siete equipos con su imagen de hoy y cada
+uno tiene «Subir», «Cambiar» y «Quitar». Quitar no deja un hueco —el equipo
+vuelve a su ilustración—, así que se pueden ir sustituyendo de una en una a
+medida que lleguen las buenas.
+
+El recorte a 16:9 lo hace el navegador antes de subir nada. Por eso da igual
+llegar con una fotografía de ocho megas: se sube ya recortada a 1200×675 y
+pesando unos doscientos kilos, y el servidor no necesita ninguna biblioteca de
+imágenes. Cada cambio queda en la bitácora de auditoría con quién lo hizo.
+
+**Las fotografías viven en la base de datos**, no en el disco. De la carpeta
+`public/` solo se publica lo que existía al compilar, así que una imagen subida
+después no se vería hasta el siguiente despliegue; en la base viajan con el
+volumen de datos y sobreviven a los despliegues igual que los pedidos. Se sirven
+por `/equipos/<equipo>` con la fecha del último cambio en la dirección, de modo
+que se pueden cachear un año sin riesgo de que se siga viendo la anterior.
+
+Las que trae el repositorio están en `seed/equipos/` y las carga la semilla, así
+que **`npm run db:reset` devuelve las originales** después de cualquier cambio.
+
+#### Cargar varias de golpe
+
+Para la primera tanda vale un comando, que hace el mismo recorte y además las
+deja en la base y en la demostración:
+
+```bash
+mkdir fotos-origen          # y dentro: caldera.jpg, cemento.jpg, naviero.jpg…
+node scripts/fotos-equipos.mjs
+```
+
+| Archivo | Equipo |
+| --- | --- |
+| `caldera.jpg` | Calderas de vapor |
+| `industrial.jpg` | Sector industrial |
+| `agricola.jpg` | Sector agrícola |
+| `naviero.jpg` | Sector naviero |
+| `pesquero.jpg` | Flota pesquera |
+| `electrica.jpg` | Generadores de diésel |
+| `transporte.jpg` | Flota de transporte pesado |
+
+Horizontales y de 1.600 px de ancho o más. Los originales no se versionan
+—pesan megas y no hacen falta para compilar—; los recortes sí.
+
+#### Si las genera con una herramienta de imagen
+
+Las descripciones están escritas para que salgan horizontales, sin personas
+reconocibles y **sin marcas legibles**: un logotipo inventado en el costado de un
+camión es justo lo que delata una imagen generada —el primer autotanque llegó
+con «DIISTRISEL» escrito en la puerta— y además no es de nadie. La marca la pone
+el sitio, no la fotografía.
+
+| Archivo | Descripción para generar |
+| --- | --- |
+| `caldera.jpg` | Sala de calderas industrial, dos calderas de vapor de acero con tuberías aisladas y manómetros, luz fría de nave, fotografía documental, sin personas, horizontal |
+| `industrial.jpg` | Interior de planta industrial, hornos de proceso y tuberías de vapor, estructura de acero y luz de nave, fotografía documental, sin personas, horizontal |
+| `agricola.jpg` | Tractor trabajando un campo de cultivo al amanecer, surcos y polvo levantado, maquinaria agrícola sin marcas legibles, fotografía documental, horizontal |
+| `naviero.jpg` | Buque de carga amarrado en muelle recibiendo combustible por manguera desde una gabarra, hora azul, fotografía marítima, horizontal |
+| `pesquero.jpg` | Flota de barcos pesqueros de acero amarrados en puerto al amanecer, cabos y grúas de cubierta, fotografía documental, horizontal |
+| `electrica.jpg` | Sala de grupos electrógenos diésel, varias máquinas alineadas con escapes y tableros, nave limpia y bien iluminada, sin personas, horizontal |
+| `transporte.jpg` | Autotanque de combustible blanco sin marcas circulando por carretera costera, cisterna de acero pulido, luz de la mañana, fotografía publicitaria, horizontal |
+
+Si la herramienta responde mal en español, traducir la descripción al inglés
+suele bastar. Pida 16:9 y al menos 1.600 px de ancho.
+
+Una imagen generada sirve para enseñar la plataforma, pero muestra un equipo que
+la empresa no tiene: para el sitio definitivo lo que convence es la operación
+propia —un autotanque de Distrisel descargando en planta—.
+
+El nombre del equipo se escribe en el código, porque no está en la base; el
+producto, su nombre y su mínimo se leen del catálogo. Así, **retirar un producto
+desde administración retira también sus equipos** en vez de dejar tarjetas que
+enlazan a una ficha que ya no existe. El vocabulario es el mismo que reconoce el
+asistente —«tengo una caldera»—, de modo que la página y el chat no dan
+respuestas distintas al mismo visitante.
+
+**Tanques en sitio.** Servicio nuevo: instalar el tanque en la planta o en el
+frente de obra, vigilar el nivel y reponerlo antes de que se vacíe. Aparece
+entre los servicios de la portada y desarrollado en `/servicios`.
+
+---
+
+## Cómo se encuentra y cómo se comparte
+
+Dos cosas que no se ven desde dentro de la plataforma y que un sitio de empresa
+necesita igual: que los buscadores sepan qué indexar y que un enlace pegado en
+WhatsApp o en LinkedIn se vea como algo serio.
+
+**`/robots.txt`** abre el sitio público entero y deja fuera lo que vive detrás de
+una sesión —`/cuenta`, `/portal`, `/admin`, `/api` y la pantalla de «sin
+permiso»—. No es una medida de seguridad, de eso se encargan el middleware y la
+comprobación de permisos de cada página: es que un buscador que rastrea
+`/cuenta` solo recoge redirecciones al formulario de acceso.
+
+**`/sitemap.xml`** enumera las páginas fijas y **saca el catálogo de la base de
+datos**: dar de alta un producto en `/admin/productos` lo publica también en el
+mapa, y retirarlo lo quita. Un mapa que hay que editar a mano envejece mal.
+
+**Cada página declara su dirección canónica**, la suya y no la de la portada. Es
+el detalle que se hace mal más a menudo —basta declararla una vez en la
+plantilla común para que todas las páginas digan ser la portada— y por eso el
+recorrido lo comprueba página por página.
+
+**La tarjeta del enlace** (`src/app/opengraph-image.jpg`, 1200×630) lleva el
+logotipo real, el lema y los tres productos. Se genera con
+`node scripts/og-image.mjs`, que dibuja la tarjeta en Chromium y guarda el
+resultado; se vuelve a ejecutar solo si cambia la marca. Va en JPEG y no en PNG
+por el peso —87 KB frente a 450— porque algunos previsualizadores se saltan las
+imágenes grandes, y WhatsApp es justo donde más se comparte.
+
+Las direcciones absolutas salen de `NEXT_PUBLIC_SITE_URL`; si no está, de
+`RENDER_EXTERNAL_URL`, que Render define en cada servicio, de modo que la
+demostración desplegada acierta su propia dirección sin configurar nada. Como
+último recurso queda el dominio de la empresa.
+
+---
+
+### Lo que leen los buscadores
+
+Las etiquetas del `<head>` —título, descripción, idioma, canónica, tarjeta de enlaces—
+las escribe Next desde `src/app/layout.tsx` y desde el `metadata` de cada página; no hay
+que escribirlas a mano en ningún HTML. Lo que no sale de ahí son los **datos
+estructurados**, que es lo que un buscador necesita para armar la ficha lateral y el
+bloque de resultados locales: no «de qué trata esta página», sino «qué es esta empresa y
+qué vende».
+
+Están en `src/lib/datos-estructurados.ts` y salen de los ajustes de la empresa, así que
+cambiar el teléfono en administración cambia también lo que leen los buscadores. Nada se
+escribe dos veces.
+
+| Página | Ficha | Para qué |
+| --- | --- | --- |
+| Portada | `LocalBusiness` | Nombre, dirección, teléfono, horario y coordenadas: es lo que habilita el bloque de resultados locales de Guayaquil |
+| Ficha de producto | `Product` + `BreadcrumbList` | El producto como tal, y la ruta «Inicio › Productos › Diesel 2» en el resultado en vez de la dirección cruda |
+| Contacto | `LocalBusiness` | La misma ficha de la portada, enlazada por `@id` |
+| Preguntas frecuentes | `FAQPage` | Las respuestas desplegadas bajo el resultado |
+
+Las fichas de producto van **sin precio**, a propósito. Google pide un precio dentro de
+`offers`, y los del catálogo son referenciales: se cotizan por volumen y modalidad de
+entrega. Publicar un precio que no se va a respetar engaña a quien busca y expone el
+sitio a una penalización; es mejor una ficha sin precio que una con un precio falso.
+
+Para comprobarlas sin esperar a que Google pase: la **Prueba de resultados enriquecidos**
+y el validador de schema.org admiten pegar la dirección de la página.
+
+---
+
+## Seguridad
+
+Ningún sitio es invulnerable, y este documento no lo promete. Lo que sí se puede es
+cerrar las puertas conocidas y comprobar que siguen cerradas: cada medida de esta
+lista tiene una comprobación en los recorridos que falla si se deshace.
+
+**Las contraseñas nunca se guardan en claro.** En el servidor, hash bcrypt de coste 10;
+en la demostración, PBKDF2. Tampoco las escribe nadie por otro: las cuentas internas,
+como los restablecimientos, salen con una provisional que inventa el servidor, se
+enseña una vez y obliga a elegir una propia al entrar. Antes el administrador tecleaba
+la contraseña del empleado nuevo, y la sabían los dos para siempre.
+
+**La clave de sesión no puede ser una publicada.** Con la de `.env.example` —que pasaba la
+comprobación de longitud— cualquiera que lea el repositorio podía firmar una sesión de
+administrador sin contraseña ni segundo factor. En producción la aplicación se niega a
+arrancar con ella o con la de desarrollo, y `npm run setup` la cambia por una aleatoria si
+encuentra la de ejemplo copiada en `.env.local`.
+
+**Un correo inexistente tarda lo mismo que uno registrado.** Se compara contra un hash
+señuelo de verdad, generado la primera vez que hace falta (`src/lib/contrasenas.ts`). El que había era una cadena con forma de hash
+pero longitud inválida, y bcryptjs la descartaba sin calcular: 0 ms frente a 90, y
+cronometrando se sabía quién tiene cuenta.
+
+**Adivinar contraseñas tiene freno** (`src/lib/intentos.ts`). Cinco fallos seguidos sobre
+un correo cierran la entrada de ese correo un cuarto de hora, exista la cuenta o no; y
+cincuenta desde una misma red, para quien prueba una contraseña común contra muchos
+correos. El formulario de cambio de contraseña tiene el mismo límite: con una sesión
+robada serviría para adivinar la actual. El precio es conocido —alguien puede bloquear
+a otra persona quince minutos escribiendo mal su correo— y se acepta porque dura poco y
+no da acceso a nada. El código del segundo factor ya tenía el suyo.
+
+La red se lee de `X-Forwarded-For` **contando desde el final**: lo del principio lo
+escribe quien envía la petición. `PROXIES_DE_CONFIANZA` dice cuántos proxies propios hay
+delante (por defecto uno, el de Render). Expuesta a internet sin ningún proxy, el
+límite por red se puede esquivar; el de cada correo no.
+
+**Política de contenido con nonce.** El middleware genera uno por petición y la política
+solo deja correr los guiones que lo llevan (`'strict-dynamic'`). Si algún día se colara
+un `<script>` en un texto que la plataforma pinta, el navegador se negaría a ejecutarlo.
+El recorrido lo prueba inyectando uno. `upgrade-insecure-requests` solo se envía cuando
+la página llegó por https: servida por http —el paquete levantado en un equipo— mandaba
+las redirecciones a `/ingresar` a un https que no existe.
+
+**Cabeceras**: HSTS de un año (sin `includeSubDomains`, que comprometería a subdominios
+que quizá no tengan https), `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`
+sin cámara, micrófono ni ubicación, y `Cross-Origin-Opener-Policy`.
+
+**Los datos estructurados escapan `<`, `>` y `&`.** Lo que administración escribe en una
+pregunta frecuente acaba dentro de una etiqueta `<script>`; sin escapar, un
+`</script>` la cerraría.
+
+**Dependencias al día.** Next.js pasa de 15.5.23 a 15.5.28, que corrige un fallo crítico
+de ejecución remota de código y cuatro graves; `package.json` exige ya esa versión como
+mínimo, para que una instalación sin el archivo de bloqueo no baje a una vulnerable. Un
+`overrides` lleva a PostCSS a una versión corregida. `npm audit` sale a cero.
+
+**Lo que se dejó como está, a propósito**: los gestores de contraseñas del navegador.
+Los campos llevan `autocomplete="current-password"` y `new-password`, y así el navegador
+puede proponer contraseñas largas y únicas y rellenarlas solo en este dominio. Quitarlo
+empuja a la gente a contraseñas cortas y repetidas. Lo que se quitó fue el relleno con
+las contraseñas de demostración.
+
+### Blindaje: lo que se añadió encima
+
+**¿Y si todo fuera «por API»?** La pregunta sale a menudo, y conviene responderla: la
+plataforma **ya funciona así**. El navegador nunca toca la base de datos. Cada formulario
+es una llamada al servidor (una *Server Action* de Next.js, que por dentro es un POST
+autenticado, con comprobación de origen contra falsificación), y el servidor decide qué
+datos pinta en cada página. Lo que no le toca a alguien no llega a su navegador. Pasarlo a
+una API REST aparte no añadiría seguridad: añadiría una segunda puerta que proteger. Lo que
+sí la añade es lo de esta lista, que tiene su recorrido (`node scripts/prueba-blindaje.mjs`)
+y sus funciones puras en `prueba-cripto.mjs`.
+
+**Confirmar la identidad antes de lo que no tiene vuelta atrás** (`src/lib/identidad.ts`).
+Una sesión de administración abierta en un equipo sin bloquear —o un vale robado— bastaba
+para darse rol de administrador, restablecer la contraseña o quitar el segundo factor a
+otra persona, o anonimizar una cuenta. Ahora nueve acciones piden haber escrito la
+contraseña **en los últimos 15 minutos**: cambiar rol o estado de una cuenta, crear una
+interna, restablecer contraseña, reiniciar el segundo factor, borrar la cuenta de
+arranque, guardar los ajustes (que incluyen a quién se exige el segundo factor), vincular
+a una empresa o aprobar que alguien se una, y resolver solicitudes de privacidad. Si la
+sesión es más vieja, la acción no se ejecuta y lleva a `/confirmar`, que pide la contraseña
+—con el mismo límite de cinco fallos que la entrada— y devuelve a la página de la que se
+venía. Quien entró hace menos de un cuarto de hora no nota nada.
+
+**La bitácora está sellada** (`src/lib/sello-bitacora.ts`). Cada entrada lleva un HMAC de
+su contenido y del sello de la anterior, con una clave derivada de `SESSION_SECRET`, que
+vive en la configuración del servidor y no en la base. Cambiar o borrar una entrada rompe la
+cadena desde ahí, y el panel de administración lo dice con el número de la primera que no
+cuadra. Quien se lleve el archivo de la base puede cambiar entradas, pero no rehacer los
+sellos sin la clave. Lo que una cadena no puede detectar es que se borren las **últimas**
+entradas: por eso el panel enseña el «último sello», para apuntarlo fuera de vez en cuando
+(en un correo, en un papel). La consola de cuentas y la semilla sellan igual que la
+aplicación. Si se cambia `SESSION_SECRET`, empieza un tramo nuevo y las entradas anteriores
+se cuentan aparte, sin darse por alteradas.
+
+**Los formularios públicos tienen freno** (`cuotaPorRed()` en `src/lib/intentos.ts`). Diez
+registros y veinte mensajes de contacto por hora desde una misma red; cuenta cada envío,
+también los que fallan, de modo que probar correos para ver cuáles tienen cuenta se agota
+igual de rápido. Los dos formularios llevan además un **campo trampa** invisible: una
+persona no lo ve, un programa que rellena todo sí, y se le responde como si nada sin
+guardar. No es un CAPTCHA —no molesta a nadie ni depende de un servicio de fuera—, y para
+un sitio con este tráfico es lo proporcionado; si un día llegara un ataque dirigido, el
+siguiente paso sería Cloudflare Turnstile.
+
+**Las imágenes se reconocen por sus bytes.** La foto de un equipo llegaba como
+`data:image/png;base64,…` y se guardaba con el tipo que decía la cabecera, que escribe
+quien envía. Ahora se mira la firma del propio archivo (`src/lib/imagen.ts`): un HTML o un
+SVG con guiones etiquetado como PNG se rechaza.
+
+**Una redirección abierta, cerrada.** Tras entrar, la plataforma devuelve a `?next=…` si
+es una ruta del sitio. La comprobación rechazaba `//otro-sitio.com` pero no
+`/\otro-sitio.com`, que el navegador entiende igual: un enlace así habría servido para que,
+tras escribir la contraseña en el sitio de verdad, la persona acabara en uno que lo imita.
+Ahora `src/lib/destino.ts` rechaza también la barra invertida y los caracteres de control.
+
+**Lo que se revisó y estaba bien**: ninguna consulta SQL se arma con texto del usuario
+(todas van con parámetros); el HTML sin escapar que la plataforma pinta es suyo (el QR, los
+datos estructurados escapados, el guion del tema con su nonce); cada acción comprueba que
+lo que toca es de quien la llama; `npm audit` sale a cero; y no hay secretos en el
+repositorio.
+
+### Segmentación: quién llega a qué
+
+Cada zona tiene su figura: `/cuenta` los clientes, `/portal` el personal, `/admin` solo
+administración. Se comprueba en cuatro sitios, y basta con que uno funcione para que nadie
+se cuele: el **middleware** mira la ruta; la **plantilla** de cada zona exige la figura;
+**cada página** lo vuelve a exigir por su cuenta —una plantilla no se vuelve a ejecutar al
+pasar de una página a otra dentro de ella—; y **cada acción de servidor** comprueba quién
+llama, porque una acción se puede invocar sin pasar por ninguna página. Dentro de una zona,
+los datos se filtran en la consulta: un cliente lee solicitudes solo por
+`solicitudesVisibles()` —las suyas y las de su empresa—, y un ticket ajeno da 404.
+
+`node scripts/prueba-segmentos.mjs` lo comprueba de dos formas. Lee el código: toda acción
+de servidor y toda página privada tiene que llamar a una comprobación de sesión, salvo una
+lista corta de públicas con su motivo (entrar, registrarse, el formulario de contacto, las
+fotos de la portada y el latido de la sesión). Y recorre de verdad cada página privada como
+visitante, cliente, empleado y administrador. Encontró dos cosas: `/admin/equipos` no lo
+comprobaba por su cuenta, y cada página con una hora pintada en un componente de cliente
+fallaba al hidratarse —Node escribe «p. m.» con un espacio duro y Chromium con uno
+normal—; `src/lib/format.ts` normaliza ahora los espacios de todo lo que sale de `Intl`.
+También compara los casi doscientos campos de texto de esas páginas y las públicas, y
+falla nombrando el que tenga otro fondo, borde, esquinas, letra o relleno.
+
+**Lo que queda pendiente**: el registro dice «ya existe una cuenta con este correo»
+—cerrarlo del todo exige verificar el correo, y la plataforma aún no envía correos—,
+aunque la cuota por red limita a diez pruebas por hora. Sin correo tampoco hay avisos de
+«alguien entró en su cuenta desde otro equipo». Y lo que es cosa de dónde se aloje: copias
+de seguridad **cifradas** de la base, actualizaciones de Node y de las dependencias, el
+certificado, y quién tiene acceso al servidor —quien tenga `SESSION_SECRET` y la base
+puede todo, y eso no lo arregla ningún código—.
+
+---
+
+## Protección de datos personales (LOPDP)
+
+La Ley Orgánica de Protección de Datos Personales (Registro Oficial Suplemento 459, 26 de
+mayo de 2021) obliga a Distrisel como responsable del tratamiento. Lo que la plataforma
+hace por sí sola, artículo por artículo:
+
+| Qué pide la ley | Cómo lo cumple la plataforma |
+| --- | --- |
+| Informar de 17 cosas al recoger los datos (art. 12) | `/politica-de-datos`, ordenada por esos numerales. Los plazos y la versión salen de `src/lib/privacidad.ts`, el mismo archivo que usa el código que borra y registra: la página no puede decir una cosa y la plataforma hacer otra. Responsable, delegado y alojamiento se editan en Ajustes. |
+| Consentimiento libre, específico, informado e inequívoco, y revocable (art. 8) | Casillas sin marcar, una por finalidad: la cuenta (obligatoria para registrarse) y las comunicaciones comerciales (aparte y opcional); otra en el formulario de contacto. El servidor las exige aunque se salte el navegador. Cada sí —y cada retirada— queda en la tabla `consentimientos` con la versión de la política. |
+| Acceso y portabilidad (arts. 13 y 17) | «Mis datos» descarga al momento un JSON con todo lo de la persona: cuenta, preferencias, solicitudes, tickets, conversaciones, consentimientos. Nada de sus colegas de empresa, ni notas internas del personal, ni hashes ni secretos. |
+| Rectificación, eliminación, oposición, suspensión (arts. 14 a 19), en 15 días | «Mis datos» registra la solicitud con su vencimiento —la ley dice «plazo», así que son días corridos—, y `/admin/privacidad` la pone en cola por vencimiento, en rojo cuando quedan tres días o menos, con el número pendiente en el menú. Cerrarla exige escribir la respuesta que verá la persona. |
+| Eliminar, salvo obligación legal (arts. 15 y 18) | «Anonimizar la cuenta y atender» deja la cuenta sin nombre, correo, teléfono, empresa ni RUC, suspendida, y borra preferencias, segundo factor, conversaciones del asistente y mensajes del formulario. Las solicitudes de combustible y su facturación se conservan, ya sin decir de quién son, por la obligación tributaria (art. 18.2). |
+| Oposición al marketing y a la elaboración de perfiles (art. 16) | Las comunicaciones comerciales se quitan en Preferencias, con constancia. La medición de visitas respeta Do Not Track, Global Privacy Control y un interruptor «No contar mis visitas» en la política. No se guarda la IP. |
+| Conservar lo necesario y nada más (art. 10, i) | Una limpieza diaria —la primera visita del día de un administrador— borra las páginas vistas de más de 13 meses, las conversaciones del asistente que no acabaron en ticket de más de 12 y los mensajes de contacto atendidos de más de 24. «Limpiar ahora» en Privacidad. |
+| Transferencias internacionales (arts. 55 a 60) | El asistente con IA envía la conversación a Anthropic, en Estados Unidos, que no tiene declaración de nivel adecuado. Solo lo hace con un sí expreso en el propio widget, tras explicarlo (art. 60.2); sin él, responde con las preguntas frecuentes y no sale nada del servidor. El servidor lo comprueba en cada mensaje. Los códigos por SMS o WhatsApp pasan por Twilio o Meta, fuera del país, porque la persona los pide para abrir su enlace (art. 60.4): la política los nombra solo cuando están configurados, y el mensaje lleva el móvil y el código, nada más. |
+| Seguridad (art. 37) | Lo de «Seguridad»: contraseñas con bcrypt, segundo factor del personal, caducidad, límite de intentos, política de contenido, segmentación comprobada. |
+| Sin decisiones automatizadas (art. 20) | No las hay: el asistente responde y deriva; habilitar clientes, cotizar y despachar lo decide una persona. La política lo dice. |
+
+### Lo que tiene que hacer Distrisel, fuera del código
+
+La plataforma no puede cumplir esto por usted, y conviene que un abogado revise la
+política antes de publicarla:
+
+- **Inscribir la base de datos en el Registro Nacional de Protección de Datos Personales**
+  (art. 51): qué datos, para qué, de quién, a quién se comunican, cuánto se guardan y con
+  qué medidas. La tabla de arriba y la política tienen casi todo lo que piden.
+- **Decidir si hace falta un delegado de protección de datos** (art. 48) y, si lo hay,
+  escribirlo en Ajustes: aparece solo en la política.
+- **Dónde se alojan los datos.** Render guarda la base en Estados Unidos: es una
+  transferencia internacional. La política la apoya en que es necesaria para prestar el
+  servicio (art. 60.4); para no depender de eso, aloje la plataforma en el Ecuador o en un
+  país declarado adecuado, o firme con el proveedor cláusulas que den las garantías del art.
+  57. Escriba el proveedor y el país en Ajustes.
+- **Contratos con los encargados** —el alojamiento, Listo Soft si se conecta, Twilio o Meta
+  si se activan los códigos por SMS o WhatsApp y, si activa la IA, Anthropic—: que traten
+  los datos solo por cuenta de Distrisel (art. 34). Twilio y Meta procesan el móvil y el
+  código fuera del Ecuador; la política lo dice en cuanto están configurados.
+- **Si hay una vulneración de seguridad**: notificarla a la Superintendencia de
+  Protección de Datos Personales y a ARCOTEL en un **término de cinco días** —hábiles—
+  desde que se tenga constancia (art. 43), y a las personas afectadas, si corre riesgo su
+  información, **en tres días** (art. 46). La bitácora de auditoría ayuda a saber qué se vio
+  y quién.
+- **Atender las solicitudes en 15 días.** La plataforma las pone en cola y avisa, pero
+  responde una persona. Puede pedir que acrediten su identidad antes de entregar datos.
+- **Conservar la facturación** el tiempo que exige la normativa tributaria, y borrarla
+  después. La plataforma no la borra sola, porque ese plazo no lo fija esta ley.
+
+`node scripts/prueba-privacidad.mjs` lo comprueba: que la política informa de cada numeral
+del art. 12 con los plazos que aplica el código; que sin aceptar no se crea la cuenta ni se
+guarda el mensaje aunque se salte el navegador; las constancias con su versión; que dar y
+retirar las comunicaciones deja las dos; que sin un sí la conversación del asistente queda
+como no autorizada y con él se anota una vez; que la descarga trae todo lo de la persona y
+nada ajeno ni notas internas, y que sin sesión no se descarga nada; las solicitudes con su
+vencimiento, la cola con los días y el número del menú; que no se cierra sin respuesta; la
+anonimización, que conserva las solicitudes y deja la cuenta sin entrada; la limpieza de lo
+caducado sin tocar lo reciente; y el interruptor de la medición.
+
+---
+
+## Configuración
+
+Copie `.env.example` a `.env.local` (o deje que `npm run setup` lo genere):
+
+| Variable | Para qué sirve |
+| --- | --- |
+| `SESSION_SECRET` | Firma las cookies de sesión. **Obligatoria en producción**: la aplicación se niega a arrancar sin ella. |
+| `ANTHROPIC_API_KEY` | Habilita las respuestas con IA del asistente. Sin ella funciona en modo básico. |
+| `ANTHROPIC_MODEL` | Modelo del asistente. Por defecto `claude-opus-5`. |
+| `DATABASE_PATH` | Ruta del archivo SQLite. Por defecto `data/distrisel.db`. |
+| `NEXT_PUBLIC_SITE_URL` | Dirección pública del sitio, para las direcciones absolutas del sitemap, el `robots.txt` y la tarjeta de los enlaces. En Render se deduce sola. |
+| `delegado_datos`, `alojamiento_datos` | No son variables: se escriben en Ajustes, y la política de datos los muestra. |
+| `ADMIN_EMAIL`, `ADMIN_NAME` | Solo en el contenedor: si no hay ningún administrador activo, crea uno con contraseña provisional al arrancar. |
+| `WEBAUTHN_ORIGEN` | Opcional. La dirección del sitio para las llaves de acceso (p. ej. `https://distrisel.com.ec`). Sin ella se toma de la petición. |
+| `PROXIES_DE_CONFIANZA` | Cuántos proxies propios hay delante, para leer bien la dirección de quien llama en el límite de intentos. Por defecto 1. |
+| `INTEGRACION_CLIENTES`, `INTEGRACION_FACTURACION`, `LISTOSOFT_*` | La conexión con Listo Soft; apagada por omisión. Ver «Integraciones». |
+| `CORREO_API_URL`, `CORREO_API_CLAVE`, `CORREO_REMITENTE` | El proveedor de correo de los avisos (forma de Resend). Sin ellas los correos esperan en la bandeja y los avisos van solo a la campana. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | La cuenta de Twilio, para los códigos por SMS (y por WhatsApp, si es el proveedor elegido). Sin proveedor de mensajes, los enlaces llevan el código manual. Ver «El código, solo, por SMS o WhatsApp». |
+| `TWILIO_SMS_FROM` o `TWILIO_MESSAGING_SERVICE_SID` | De dónde salen los SMS: un número de Twilio en formato `+1…` o un servicio de mensajería (`MG…`). Con uno de los dos, hay SMS. |
+| `WHATSAPP_PROVEEDOR` | `twilio` o `meta`. Sin ella no hay WhatsApp. |
+| `TWILIO_WHATSAPP_FROM`, `TWILIO_WHATSAPP_CONTENT_SID` | WhatsApp por Twilio: el número de WhatsApp (`+1…`) y la plantilla aprobada (`HX…`) con el código como variable `{{1}}`. Sin plantilla se manda texto, que WhatsApp solo admite si el cliente escribió en las últimas 24 horas. |
+| `META_WHATSAPP_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID`, `META_WHATSAPP_PLANTILLA` | WhatsApp Cloud de Meta: un token de usuario del sistema, el identificador del número y el nombre de la plantilla de autenticación aprobada. |
+| `META_WHATSAPP_IDIOMA`, `META_WHATSAPP_VERSION`, `META_WHATSAPP_BOTON` | Opcionales: idioma de la plantilla (`es`), versión de la API (`v21.0`) y `0` si la plantilla no lleva el botón de copiar el código. |
+| `MANTENIMIENTO_CLAVE` | Opcional, 24 caracteres o más. Permite programar la pasada de las cotizaciones con un `POST` a `/api/cotizaciones/mantenimiento`. Sin ella esa ruta no existe. |
+
+Los datos de la empresa (dirección, teléfonos, horario, coordenadas del mapa, nombre y
+saludo del asistente) **no están en el código**: se editan desde `/admin/ajustes`. Ahí
+están también los de las cotizaciones: validez por defecto (3 días), horas para responder
+antes de que sea crítica (24), días que vale un enlace de cotización (30), días de
+seguimiento tras la entrega (7), si el seguimiento exige código (sí) y los minutos que vale
+un código enviado por SMS o WhatsApp (10). La semana de recuperación no está ahí: es una
+promesa de la política de datos. `/admin/integraciones` dice qué canales de códigos están
+configurados.
+
+---
+
+## Arquitectura
+
+- **Next.js 15** con App Router y React 19. Los paneles son componentes de servidor y las
+  mutaciones son Server Actions validadas con **Zod**; el JavaScript que llega al
+  navegador se limita a lo interactivo (menús, formularios con estado, chat).
+- **SQLite** vía `better-sqlite3`. El esquema se aplica al abrir la conexión, así que no
+  hay paso de migración en la primera ejecución.
+- **Tailwind CSS 4** sobre un sistema de tokens propio. Tema claro y oscuro: sigue la
+  preferencia del sistema y el usuario puede forzar uno; la elección se aplica antes del
+  primer pintado, sin parpadeo.
+- **Autenticación** con contraseñas cifradas (bcrypt) y sesiones JWT firmadas en cookies
+  `httpOnly`. El middleware filtra por rol en el borde y **cada página vuelve a
+  comprobar** el permiso contra la base de datos, de modo que suspender una cuenta
+  invalida sus sesiones de inmediato.
+
+```
+src/
+  app/
+    (sitio)/        sitio público — cabecera, pie, asistente virtual, política de datos
+    cuenta/         panel de clientes (incluye «Mis datos»)
+    portal/         portal interno de empleados
+    admin/          administración (incluye Empresas y Privacidad)
+    actions/        Server Actions, una por tema: auth, orders, tickets, account,
+                    contact, seguridad, privacidad…
+      admin/        las de administración, por área: usuarios, empresas, catalogo,
+                    sitio; index.ts las reúne
+    api/chat/       asistente virtual (streaming SSE + derivación a ticket)
+    api/integraciones/  avisos firmados que llegan de sistemas externos
+  components/       interfaz compartida, paneles y widget de chat
+  lib/
+    datos/          consultas, un archivo por tema: catalogo, usuarios, solicitudes,
+                    empresas, soporte, asistente, paneles, fotos, privacidad,
+                    integraciones, comun
+    data.ts         solo reúne los de datos/, para importar de un sitio
+    integraciones/  conexión con sistemas externos: el contrato (tipos.ts), cuál está
+                    activo (index.ts), el envío (procesar.ts) y un archivo por
+                    proveedor (listosoft.ts)
+    privacidad.ts   lo que la plataforma promete sobre los datos: plazos, versión
+    db.ts, auth.ts, session.ts, segundo-factor.ts, intentos.ts, contrasenas.ts…
+    llaves-acceso.ts  las llaves de acceso (passkeys): retos, registro, verificación
+    identidad.ts      confirmar la identidad antes de las acciones delicadas
+    asistente/        las barreras del asistente: temas (tema.ts), clasificador con el
+                      modelo (clasificador.ts) y guardia de salida (salida.ts)
+    sello-bitacora.ts los sellos encadenados de la bitácora
+    destino.ts, imagen.ts  a dónde se vuelve tras entrar; el tipo real de una imagen
+    nombre-usuario.ts las reglas del nombre de usuario, compartidas con la consola
+scripts/            semilla, base de lanzamiento, consola de cuentas y recorridos
+demo/               demostración de un solo archivo (datos, plantilla, build, prueba)
+```
+
+### Un tema, un archivo
+
+Las consultas y las acciones de administración vivían en dos archivos de ochocientas
+líneas cada uno: para arreglar algo de empresas había que leer también productos, fotos y
+ajustes. Ahora cada tema tiene el suyo y ningún archivo de código pasa de unas trescientas
+líneas. `src/lib/data.ts` y `src/app/actions/admin/index.ts` solo reúnen los módulos, así
+que el resto del código importa como siempre y no sabe en cuál vive cada función.
+
+Para cambiar algo: las consultas de un tema están en `src/lib/datos/<tema>.ts`, lo que
+hace un formulario en `src/app/actions/…`, y la pantalla en `src/app/<zona>/<página>`.
+Los plazos y textos legales que la plataforma promete están en `src/lib/privacidad.ts`, y
+la política publicada los lee de ahí.
+
+Las cotizaciones y los pedidos tienen su propia carpeta, porque son reglas además de
+consultas: `src/lib/cotizaciones/reglas.ts` (qué se puede hacer en cada estado, fechas e
+importes, sin base de datos), `operaciones.ts` (todo lo que cambia una cotización),
+`mantenimiento.ts` y `limpieza.ts` (el paso del tiempo), y `src/lib/pedidos/etapas.ts`
+(las etapas de un pedido y lo que ve el seguimiento). Los enlaces privados están en
+`src/lib/enlaces.ts`, y los avisos en `src/lib/datos/avisos.ts` y `src/lib/avisos/correo.ts`.
+Ninguno de esos archivos es corto —`operaciones.ts` pasa de las seiscientas líneas—: se
+prefirió que todo lo que cambia una cotización esté junto, a repartir una misma regla.
+
+### Decisiones que vale la pena señalar
+
+**Vender combustible no es un carrito de compras.** Distrisel es un mayorista B2B
+regulado: para comprar hace falta un expediente ante los entes de control y un código de
+consumo asignado por EP PETROECUADOR. Por eso el flujo es *solicitud → cotización →
+confirmación → despacho*, con volúmenes mínimos por producto y sin precios publicados.
+Ese proceso está explicado en el sitio y reflejado en el estado de las cuentas.
+
+**Las cifras de los paneles son atajos, y suman lo mismo que la lista.** Cada tarjeta de
+un resumen —tickets sin asignar, urgentes, solicitudes por cotizar, clientes…— lleva a la
+lista que cuenta, ya filtrada: «Por cotizar» abre las solicitudes **pendientes**, no todas
+las activas, y «Sin asignar» los tickets sin responsable que siguen abiertos. Si la lista
+enseñara otra cantidad que la tarjeta, el atajo sembraría dudas en lugar de ahorrar pasos.
+Al pasar por encima —o al llegar con el teclado— la tarjeta se contorna y aparece «Ver →».
+En la ficha de un cliente, las tarjetas bajan a su sección de la misma página. En la
+demostración, para que las cuentas cuadren, la cola de tickets ganó el filtro «Sin cerrar»
+y la de solicitudes un filtro por estado.
+
+**Un campo de texto se ve igual en todas partes.** Mismo fondo, borde, esquinas, letra y
+relleno, en el sitio, el panel del cliente, el portal y administración; al pasar por encima
+el borde se ilumina, al escribir se marca con el color de la marca, y si está mal —después
+de tocarlo, no antes— se pone en rojo. En la demostración la regla enumeraba tipos de
+campo y los que no tenían `type` salían con el gris del navegador; en la plataforma, quince
+campos de tablas y filtros llevaban su propio tamaño de letra y relleno. Los recorridos
+comparan cada campo visible con el resto y nombran el que se aparte. La excepción a
+propósito son las casillas del código de seis dígitos, con los números grandes y centrados.
+
+**Las notas internas se filtran en la consulta, no en la vista.** Un cliente nunca recibe
+del servidor los mensajes marcados como internos, aunque manipule la interfaz.
+
+**Los tickets vuelven a abrirse solos.** Si un cliente responde a un ticket que estaba
+«esperando cliente» o «resuelto», pasa de nuevo a «abierto», que es lo que espera quien
+escribe.
+
+---
+
+## Comandos
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run setup` | Genera `.env.local` y deja la base lista para publicar, con la cuenta de arranque `admin` / `admin` |
+| `npm run setup:demo` | Genera `.env.local` y siembra la demostración, con sus siete cuentas |
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` / `npm start` | Compilación y arranque en producción |
+| `npm run typecheck` | Comprobación de tipos |
+| `npm run lint` | Reglas de ESLint (núcleo de Next más TypeScript) |
+| `npm run db:seed` | Siembra la demostración (no hace nada si ya tiene usuarios; se niega en producción) |
+| `npm run db:reset` | Borra la base y la vuelve a sembrar — **detenga el servidor antes** |
+| `node scripts/og-image.mjs` | Vuelve a dibujar la tarjeta de los enlaces compartidos |
+| `node scripts/fotos-equipos.mjs` | Carga de golpe las fotografías de los equipos desde `fotos-origen/` |
+| `node scripts/paquete.mjs` | Empaqueta la plataforma en un ZIP listo para descargar |
+| `npm run 2fa` | Segundo factor desde la consola: ver (aplicación y llaves), reiniciar —borra también las llaves— y cambiar a quién se exige |
+| `npm run db:produccion` | Base lista para publicar: catálogo, ajustes y la cuenta de arranque; sin cuentas ni pedidos de muestra |
+| `npm run usuario` | Cuentas desde la consola: listar, crear, rol, estado, contraseña |
+
+---
+
+## Verificación
+
+La plataforma se probó con un recorrido automatizado en navegador real (Chromium) que
+cubre las cuatro figuras: 30 comprobaciones sobre el sitio público, el asistente virtual,
+el alta de solicitudes y tickets, la respuesta del personal interno, la edición de
+productos desde administración y su reflejo en el sitio, los cortes de acceso entre roles
+y el diseño móvil. Todas pasan sin errores de consola.
+
+El registro de ventas y la analítica del negocio tienen su recorrido
+(`node scripts/prueba-negocio.mjs`, 43 comprobaciones): registra una venta y verifica
+contra la base el volumen, el total calculado en el servidor, el precio unitario, el
+canal, el estado y la bitácora; comprueba que el cliente la ve en su panel, que un
+cliente no puede registrar ventas, que **un empleado no puede abrir la analítica del
+negocio ni la ve en su barra lateral —pero sí puede seguir registrando ventas—**, y que
+la facturación del panel cuadra con la suma de la base. También que las cifras del portal
+son enlaces, que al pasar por encima se contornan, y que «Por cotizar», «Sin asignar» y
+«Urgentes» llevan a una lista que suma lo mismo que la tarjeta.
+
+Las empresas tienen el suyo (`node scripts/prueba-empresas.mjs`, 53 comprobaciones): que
+las dos cuentas de Naviera Guayas ven exactamente las solicitudes de la empresa —contadas
+contra la base— y ninguna de otra; quién pidió cada una; «Solo las mías»; que la de una
+colega no se puede cancelar, tampoco reescribiendo la petición con su número camino del
+servidor; el resumen con las activas de toda la empresa; que la pantalla de nueva
+solicitud enseña lo que está en curso; que una parecida detiene el envío sin perder lo
+escrito, que confirmar un producto y enviar otro no cuela, que confirmando se envía y
+queda en la bitácora, y que una entrega lejana no pregunta nada; que otra empresa y una
+cuenta sin empresa siguen viendo solo lo suyo; que registrarse con el RUC de una empresa
+deja un pedido pendiente sin dar acceso a nada, y se lo dice; que la empresa ve quién
+espera; que administración ve los pedidos —y no repetidos en «Cuentas sin empresa»—; que
+rechazar deja fuera y no deja volver a pedir; que aprobar vincula, queda en la bitácora y
+abre las solicitudes, y que desvincular las cierra en el acto; que una empresa creada a mano
+guarda el RUC en dígitos y no mete a nadie; que la cuenta con ese RUC ve «Pedir unirme»,
+que pedirlo lo deja pendiente y que al aprobarlo entra; que la ficha del cliente dice con
+quién comparte; y que pasar una cuenta a personal la saca de su empresa.
+
+La analítica de audiencia tiene el suyo (24 comprobaciones):
+navega el sitio con un referente de buscador y otro de red social, y comprueba
+contra la base que se registran las páginas, que se agrupan en una visita, que
+se mide el tiempo de lectura, que se clasifica bien la procedencia y el
+dispositivo, que las páginas privadas no se miden y que un empleado no puede
+abrir el panel.
+
+La portada tiene el suyo (`node scripts/prueba-portada.mjs`, 45 comprobaciones):
+lleva la franja a distintos puntos de su recorrido por la ventana y comprueba
+que el camión avanza en cada tramo, que al llegar al final está estacionado, que
+al subir retrocede y que con movimiento reducido aparece ya aparcado. Comprueba además que el botón de llamar y los teléfonos de contacto
+marcan el número que está en los ajustes, no uno escrito en la plantilla, y que
+cada tarjeta de equipo lleva a un producto publicado —la caldera, al Fuel Oil,
+que es lo que responde el asistente—.
+
+Lo que solo se ve desde fuera —el `robots.txt`, el mapa del sitio, las direcciones
+canónicas y la tarjeta de los enlaces— tiene el suyo (`node scripts/prueba-difusion.mjs`,
+71 comprobaciones): contrasta el mapa contra el catálogo de la base, comprueba que no
+se cuela ninguna ruta con sesión, que cada página se declara canónica en su propia
+dirección y no en la portada, que la imagen mide 1200×630 y pesa poco, que la ficha
+de producto no pierde la tarjeta al declarar sus propias etiquetas, y que los datos
+estructurados de la empresa, los productos y las migas dicen lo que dice la base.
+
+El acceso tiene el suyo (`node scripts/prueba-seguridad.mjs`, 160 comprobaciones), que
+teclea códigos de verdad —los calcula con el mismo módulo que usa el servidor—: enrola a
+un administrador y a un empleado, comprueba que la base no guarda el secreto en claro,
+que un código equivocado no activa nada, que la contraseña sola ya no abre el portal, que
+el vale a medio camino no llega a ninguna página protegida, que un código no vale dos
+veces, que los de respaldo se gastan, que cinco fallos bloquean quince minutos, que el
+equipo recordado se puede revocar, que administración puede reiniciar la verificación de
+otro y queda en la bitácora, y que a los clientes no se les obliga pero se les recomienda
+—en el panel y en su pantalla de seguridad, hasta que la activan— mientras que a un
+empleado, aun dentro de su plazo, se le dice que es obligatoria. Con
+`SESSION_IDLE_MINUTES=1` comprueba además que la sesión se cierra sola sin actividad, que
+avisa antes con la cuenta atrás, que trabajar la mantiene viva y que al volver recuerda a
+dónde se iba.
+
+El blindaje tiene el suyo (`node scripts/prueba-blindaje.mjs`, 21 comprobaciones): que el
+campo trampa no deja crear cuentas ni guardar mensajes; que el undécimo registro y el
+vigésimo primer mensaje desde una red se frenan, aunque los registros fueran de correos ya
+existentes, y otra red sigue pudiendo; que recién entrado se administra sin más, que con
+una sesión de hace veinte minutos —firmada con la clave del servidor, como la de alguien
+que dejó el equipo abierto— suspender una cuenta lleva a confirmar sin hacer nada, que con
+otra contraseña no confirma, que con la suya vuelve a la página y la acción se hace, y que
+cinco fallos cierran también esa puerta; y de la bitácora, que está íntegra y toda
+entrada sellada —también las de la semilla y la consola—, que cambiar una entrada se
+detecta diciendo cuál, que borrar una del medio también, y que un sello rehecho sin la
+clave no cuadra. En `prueba-cripto.mjs`: el tipo de imagen por sus bytes, https hacia
+fuera, y los destinos tras entrar.
+
+El asistente tiene el suyo (`node scripts/prueba-asistente.mjs`, 31 comprobaciones). Sin
+servidor, contra un corpus: que catorce preguntas del negocio pasan, catorce ajenas y trece
+intentos de inyección se reconocen, y lo dudoso queda para el clasificador; que catorce
+respuestas con datos inventados —precios, fechas, existencias, datos técnicos, descuentos,
+créditos, sus instrucciones— se frenan con su motivo y siete con datos de la base pasan;
+que no corta cifras al partir frases, y que la guardia no suelta nada hasta el veredicto.
+En el modo básico: la negativa a lo ajeno y a la inyección, guardadas y marcadas, y que las
+preguntas frecuentes se siguen contestando. Con IA, contra una API falsa: que lo ajeno y la
+inyección no llegan ni al clasificador ni al modelo; que lo que solo el clasificador ve se
+frena y lo que el modelo ya había escrito no sale; que una orden escondida en una pregunta
+del negocio también; que un precio, una fecha y un dato técnico inventados no salen —lo
+anterior a esa frase sí— y quedan en la bitácora, y lo que dice la ficha sale tal cual; que
+el modelo recibe las reglas y la ficha técnica; que una respuesta de la asistente inventada
+en el navegador no le llega, ni lo rechazado antes; y que pedir una cotización sigue
+creando el ticket con la transcripción de la base, pero un segundo ticket o uno con datos
+fuera de formato no.
+
+Las formas de entrar tienen el suyo (`node scripts/prueba-acceso.mjs`, 40 comprobaciones).
+Del nombre de usuario: que se elige y se guarda en minúsculas; que se entra con él, sin
+importar mayúsculas, y con el correo igual; que no se puede repetir el de otra cuenta, ni
+`admin`, ni nombres de la empresa, ni nada con «@» o de menos de tres caracteres; que
+cinco fallos repartidos entre correo y usuario bloquean la cuenta igual; y que vaciarlo lo
+quita. De las llaves de acceso, con el **autenticador virtual de Chromium**, que hace de
+lector de huellas: que se crea y se guarda la clave pública, con los códigos de respaldo
+si era el primer factor; que la contraseña sola deja de abrir la cuenta; que con la llave
+se entra y queda en la bitácora con cuál; que sin la llave en el dispositivo no; que un
+código de respaldo sí, y se gasta; que cinco códigos equivocados bloquean; que quitar la
+única llave de un cliente apaga también sus códigos; que una empleada puede cumplir la
+obligación solo con una llave —incluso con el plazo vencido— y no puede quitar la última;
+que `npm run 2fa reiniciar` borra también las llaves; y que se pueden tener las dos.
+
+Las integraciones tienen el suyo (`node scripts/prueba-integraciones.mjs`, 34
+comprobaciones), que levanta un Listo Soft de mentira —que guarda lo que recibe, para
+contar los registros en su lado— en el puerto 3999 y un segundo
+servidor de la plataforma en el 3102, con su propia base y la integración encendida. Sin
+conectar: que habilitar un cliente y despachar una solicitud los dejan en la bandeja, con
+el RUC, el importe y a nombre de la empresa; que entregarla después no la anota dos veces;
+que la página dice que no hay nada conectado; que la dirección de avisos no existe; y que
+la política no nombra a Listo Soft. Conectado: que el cliente llega a Listo Soft al
+momento con la credencial; que un cliente que ya existía allí se busca por su RUC y se
+actualiza; que tres envíos de dos colegas de la misma empresa dejan **un solo cliente**
+en Listo Soft —creado una vez, actualizado las otras—; que si lo borran allí se vuelve a
+crear una vez; que si Listo Soft falla la factura queda con el error y al reintentar se
+emite **una sola vez**; que si la emite pero la respuesta se pierde, el reintento la
+encuentra y no la emite otra vez; que un aviso mal firmado se rechaza sin guardar nada
+que una firma sin la hora dentro, o un aviso de hace diez minutos, no valen; que uno bien
+firmado se guarda sin tocar ninguna cuenta, y que el mismo enviado otra vez se rechaza; que «Traer la lista» funciona; y que
+la política nombra entonces a Listo Soft.
+
+Del cambio de contraseña comprueba que sin la actual no pasa nada, que las dos copias
+tienen que coincidir, que no vale repetir la de siempre, que el mínimo de ocho caracteres
+lo exige el servidor —se le quita el atributo al navegador y se envía igual—, que la
+guardada queda cifrada, que la vieja deja de abrir y la nueva abre, que la sesión abierta
+en otro equipo cae sin bucle de redirecciones mientras la que hizo el cambio sigue viva, y
+que el personal también puede cambiar la suya.
+
+Del plazo comprueba que el primer ingreso lleva al panel y no al trámite, que la banda dice
+los días que faltan, que se puede trabajar mientras dure, que el plazo se anota en el primer
+ingreso y que volver a entrar no lo alarga, y que —adelantando el reloj en la base— vencido
+el plazo vuelve el muro. Del restablecimiento, que la provisional se enseña una vez y se
+guarda cifrada, que cierra las sesiones abiertas de esa persona, que su contraseña anterior
+deja de servir, que al entrar con la provisional no se pasa de la pantalla de seguridad
+hasta elegir una propia, y que un administrador no puede restablecer la suya.
+
+De lo que cuenta «Seguridad»: que ni la pantalla de acceso ni sus guiones llevan una sola
+contraseña de demostración; que cinco fallos bloquean un correo aunque luego llegue la
+contraseña buena, también con otras mayúsculas o desde otra red, y que un correo
+inexistente se bloquea igual; que entrar bien borra la racha; que
+cincuenta fallos bloquean una red aunque el cliente invente su dirección en cada intento,
+sin anotar las inventadas; que el formulario de cambio también se cierra; que el nonce
+cambia en cada petición y lo llevan todos los guiones, que uno inyectado no corre, que las
+cabeceras están y que por http no se pide https; que una pregunta frecuente con
+`</script>` no cierra su etiqueta; y que las cuentas internas nuevas salen con provisional
+y toda contraseña guardada es un hash de bcrypt. Al terminar, cualquier error de consola
+lo hace fallar aunque ninguna comprobación lo mire: así apareció lo de https.
+
+Los dos módulos de criptografía tienen el suyo, sin navegador ni servidor
+(`node scripts/prueba-cripto.mjs`, 46 comprobaciones). Son el único código del proyecto
+que no se puede verificar mirando la pantalla —seis dígitos correctos y seis equivocados
+se ven igual—, así que se contrastan contra algo ajeno: **los vectores oficiales del
+RFC 6238** y el decodificador **jsQR**, que vuelve a leer los códigos QR que genera
+`src/lib/qr.ts`. Ahí se comprueba también la ventana de la sesión como función pura,
+incluido el tope absoluto, que es lo único que el vencimiento del propio JWT no cubre
+—porque se renueva en cada señal de vida—. Y, en una base temporal, las dos órdenes que
+preparan la base: que la siembra de demostración se niega en producción sin escribir
+ninguna cuenta, que `db:produccion` deja el catálogo sin cuentas, y que no se deja repetir
+encima de cuentas de verdad. Y que en producción no se firma ninguna sesión con la clave de
+ejemplo ni con la de desarrollo, y que comparar una contraseña tarda lo mismo exista la
+cuenta o no. Esto último se cronometra aquí, en el mismo proceso, y no desde el
+navegador: allí cada respuesta tarda de 50 a 230 ms en pintarse y ese ruido tapaba los
+50 que se querían ver.
+
+Las cotizaciones tienen el suyo (`node scripts/prueba-cotizaciones.mjs`, 94
+comprobaciones), de punta a punta y contra la base: un visitante pide precio sin cuenta
+(el campo trampa no deja nada; el recibo no lleva precios); el personal emite la oferta y
+los importes se comparan con el cálculo al centavo y el vencimiento con la regla de
+Guayaquil; el enlace se guarda por su huella, sin el código legible ni el token en el
+correo; abrirlo sin código no enseña ni el precio, ni el código de la cotización, ni el
+nombre; un código equivocado da un error neutro; una letra cambiada en el token no lleva a
+ninguna parte; la sesión del enlace no abre ninguna cuenta y la analítica no guarda el
+token aunque se lo manden. Después, la negociación en la misma cotización, que aceptar
+una versión reemplazada se rechaza, que un doble envío deja una sola aceptación y ningún
+pedido; que registrarse con el correo de la solicitud **sin** el enlace verificado no se
+lleva nada y desde el enlace sí, pendiente hasta aprobar la cuenta; que al aprobarla la
+cotización pasa a «Mis cotizaciones» con su historial y el enlace muere; que crear el
+pedido desde dos pestañas deja uno. Los colegas ven y no responden; otra empresa recibe un
+404. Una cuenta en revisión acepta con condiciones y el personal no puede crear el pedido.
+Una crítica avisa a todo el personal, no se borra aunque venza y abrirla no cuenta como
+respuesta; responder la deja vencida —sin revivir el precio— con otra semana. Se reabre
+dentro de la semana, se borra pasada —con sus enlaces, dejando solo el código en la
+bitácora—, una retención la salva sin alargar el precio, y reabrir una borrada se niega.
+Ningún correo de la bandeja lleva un importe.
+
+Los pedidos y el seguimiento, el suyo (`node scripts/prueba-pedidos.mjs`, 43
+comprobaciones): que no se confirma sin que el cliente apruebe el precio, que un colega no
+lo aprueba por él, que confirmado el precio queda fijado **aunque se mande el campo a mano
+saltándose la pantalla**, que un responsable tiene que ser del personal; que el enlace de
+seguimiento pide su código, no sirve como enlace de cotización, no enseña ni precios ni
+empresa ni dirección ni notas internas, no abre ninguna cuenta, se bloquea al quinto
+código equivocado y muere al revocarlo; que cada etapa queda en el historial, que «en
+camino» factura una vez aunque se vuelva a pasar, que volver atrás exige motivo y queda
+marcado, y las cancelaciones pedidas, rechazadas y aprobadas.
+
+Los códigos automáticos, el suyo (`node scripts/prueba-codigos.mjs`, 73 comprobaciones),
+con **su propio servidor en el 3104** y unos proveedores de mentira en el 3996 —correo con
+la forma de Resend, la API de mensajes de Twilio y la de WhatsApp Cloud de Meta— que guardan
+lo que reciben y fotografían la bandeja en el instante del envío. Nadie del personal toca el
+acceso: emite la oferta y el enlace sale solo, sin precio ni código, con el móvil tapado y
+siendo el único aviso; ningún código sale hasta que se pide; el WhatsApp va con la plantilla
+y el SMS al mismo móvil, sin enlace ni precio; el código espera cifrado y desaparece al
+enviarse, y en la base queda su firma; uno equivocado no abre, el bueno sí, una sola vez;
+la espera de un minuto, el tope de cinco por hora y enlace y el de veinte por red; pedir
+otro anula el anterior; uno vencido no abre aunque sea el bueno; al quinto intento se anula;
+si el proveedor falla se dice en el momento y el código no queda vivo; uno vencido en la
+bandeja no sale nunca; la cookie de la sesión no la lee la página; un enlace vencido se
+renueva hacia el correo de la cotización, una vez y con la misma respuesta para un token
+inventado; el personal manda otro sin ver nada, y quien había entrado con el anterior pierde
+el acceso; sin móvil, el código manual de siempre; el seguimiento con el móvil y el correo
+del receptor; que la política y la administración lo dicen. Y, reiniciando el servidor con
+SMS y WhatsApp pero sin correo, que el formulario no promete mensajes, que la ficha dice qué
+falta y que emitir no crea un enlace que no llegaría a nadie.
+
+Y sus reglas, sin servidor (`node scripts/prueba-retencion.mjs`, 71 comprobaciones): las
+fechas de validez y de borrado en hora de Guayaquil —incluido el ejemplo de la
+especificación: vencida el 10, se recupera del 11 al 17—, los importes con decimales que en
+coma flotante salen mal, qué permite cada estado, qué protege del borrado, y en una base
+temporal: que el borrado vuelve a mirar una cotización reabierta entre que se eligió y se
+borra, que borrar la última no repite su código, y los índices únicos de aceptaciones y
+pedidos. Y que una base de antes de las cotizaciones, al abrirse, rehace su tabla de
+consentimientos para admitir la finalidad nueva sin perder ni cambiar una fila. Y los
+móviles y las peticiones a los proveedores: un móvil ecuatoriano como lo escriba la gente
+queda en formato internacional, un fijo se rechaza, uno extranjero necesita su prefijo; la
+forma exacta de lo que se manda a Twilio (SMS, servicio de mensajería, WhatsApp con
+plantilla) y a Meta (plantilla de autenticación con el código en el cuerpo y en el botón); y
+que el texto del código no lleva ni enlace ni precio.
+
+Cada protección nueva se comprobó **saboteándola**: se quitó, se recompiló y se vio fallar
+la comprobación que la vigila —la versión vigente, el código del enlace, que la sesión de
+un enlace no abra otro, las cabeceras, la analítica, que el correo o el RUC no vinculen, el
+precio en los avisos, el precio aprobado, el precio fijado, lo que enseña el seguimiento, el
+motivo de las correcciones, el bloqueo por intentos, la escalada a todo el personal, que el
+borrado vuelva a mirar, el contador de códigos, el índice de pedidos y la tabla de
+consentimientos—, y se restauró. Igual con los códigos automáticos: el uso único, anular el
+anterior, el vencimiento, la espera, el tope por hora, los cinco intentos, la firma, el
+cifrado en la bandeja, el fallo del proveedor, la cuota por red, la respuesta neutra y la
+renovación única, el número tapado, la caducidad en la bandeja y que sin correo no haya enlace
+automático ni promesa de mensajes.
+
+La demostración de un solo archivo tiene su propio recorrido —`node demo/prueba.mjs`,
+205 comprobaciones— que además reproduce el envoltorio del anfitrión donde se
+publica y verifica el color de fondo en tema claro y oscuro, y que cada cifra del portal
+lleva a una lista que suma lo mismo, que sus 64 campos de texto tienen un solo formato y
+cambian al pasar por encima, y que se entra también con nombre de usuario. Incluye el segundo factor
+—el QR, el enrolamiento, el código gastado, los de respaldo—, el cambio de contraseña con
+sus cuatro reglas, el plazo con su banda, el restablecimiento desde administración, y la
+caducidad por inactividad, envejeciendo la marca de actividad en lugar de esperar media hora.
+Para entrar, el recorrido le pone una contraseña a cada cuenta de muestra antes de usarla
+—como la siembra de la plataforma— y entra por el formulario. Comprueba también que el
+archivo no lleva ninguna de las contraseñas de antes, ni el botón que las rellenaba, ni el
+panel que entraba sin contraseña; que la pantalla de acceso no enseña ninguna cuenta; que
+una cuenta de muestra no abre con ninguna contraseña conocida; que las que se eligen dentro se guardan como hash con sal nueva cada vez,
+y que una contraseña en claro de una visita anterior se convierte en hash al volver. Y, en
+un navegador nuevo, que `admin` con otra contraseña no entra, que `admin`/`admin` llega al
+panel de administración guardando un hash, que el archivo no lleva la contraseña escrita y
+que sigue entrando después de reiniciar.
+
+---
+
+## Publicar: el orden de las cosas
+
+`npm run setup` y el contenedor dejan la base lista para publicar con **una sola cuenta,
+la de arranque: usuario `admin`, contraseña `admin`**. La pidió el cliente para la primera
+vez. Como `admin`/`admin` es lo primero que prueba cualquier ataque automático, vale para
+**una sola entrada**:
+
+1. **Entre con ella en cuanto publique.** Hasta que lo haga, cualquiera que la pruebe
+   podría quedársela.
+2. Al entrar no se pasa de la pantalla de seguridad sin **elegir una contraseña propia**
+   y **activar la verificación en dos pasos** en el acto, sin los días de plazo que tiene
+   el resto del personal. Desde ese momento `admin`/`admin` ya no abre nada.
+3. Cree **su propio administrador** en Usuarios («Crear cuenta interna», rol
+   administrador).
+4. Una banda en todo el panel recuerda que la de arranque sigue ahí. Con otro
+   administrador activo, ofrece **«Eliminar la cuenta de arranque»**; queda en la bitácora
+   y, si la borra ella misma, cierra la sesión. Sin otro administrador no se deja: la
+   plataforma se quedaría sin nadie que la administre.
+
+```bash
+npm install
+npm run setup           # catálogo, ajustes y la cuenta de arranque; nada de muestra
+npm run build
+npm start
+```
+
+La casilla de acceso acepta `admin` además de un correo, pero no lo anuncia: sigue
+diciendo «Correo electrónico».
+
+Si prefiere no pasar por la de arranque: `npm run usuario crear gerencia@distrisel.com.ec
+"Nombre Apellido" admin`, o en el contenedor —Render, Docker— `ADMIN_EMAIL` y `ADMIN_NAME`.
+Después bórrela desde la banda o con `npm run usuario borrar admin`.
+
+Si la base ya era la de demostración, `npm run db:produccion` la deja limpia. Se niega si
+encuentra cuentas que no son de muestra, para no borrar clientes reales por error; con
+`--forzar` lo hace igual.
+
+La última orden imprime **una contraseña provisional**, que se enseña una sola vez. Con
+ella se entra, y la plataforma obliga a elegir una propia antes de dejar pasar a ninguna
+otra pantalla: así quien creó la cuenta no se queda sabiendo con qué se entra a ella.
+De ahí en adelante todo se hace desde `/admin/usuarios`, con el navegador.
+
+No hay nada que retirar de la pantalla de acceso: ya no lleva ningún panel de
+contraseñas. Lleva, eso sí, un recuadro «¿Olvidó su contraseña?» que manda a contacto:
+no hay restablecimiento por correo —la plataforma aún no envía correos—, así que lo
+resuelve administración con una provisional.
+
+### Las cuentas, desde el servidor
+
+`npm run usuario` es la llave de repuesto cuando no se puede entrar por el navegador —el
+único administrador perdió su contraseña, o se suspendió a sí mismo sin querer—. Necesita
+acceso al servidor y al archivo de la base, que es la barrera que se quiere.
+
+```bash
+npm run usuario listar
+npm run usuario crear <correo> <nombre> [cliente|empleado|admin]
+npm run usuario rol <correo> <cliente|empleado|admin>
+npm run usuario estado <correo> <activa|revision|suspendida>
+npm run usuario clave <correo>     # contraseña provisional nueva
+npm run usuario borrar <correo>
+```
+
+La contraseña nunca se escribe en la orden: se genera y se muestra. Escribirla como
+argumento la dejaría en el historial del intérprete y en la lista de procesos de la
+máquina, donde la ve cualquiera. `borrar` se niega si la cuenta tiene solicitudes o
+tickets a su nombre —se los llevaría por delante— y propone suspenderla en su lugar.
+
+---
+
+## Antes de publicar
+
+- Defina `SESSION_SECRET` en la plataforma de despliegue. `npm run setup` genera
+  uno en `.env.local` si no existe, pero en un contenedor efímero hay que definirlo como
+  variable de entorno o cada despliegue cerrará las sesiones del anterior.
+- Sirva el sitio **solo por https** (Render lo hace solo). Las cabeceras HSTS y la política
+  de contenido lo dan por hecho.
+- `data/distrisel.db` es un archivo local y no se versiona. En despliegues sin disco
+  persistente (contenedores efímeros, la mayoría de plataformas *serverless*) hay que
+  migrar a una base gestionada: la capa de acceso está aislada en `src/lib/db.ts` y
+  `src/lib/data.ts`.
+- **Listo Soft**: pedirles la documentación de su API y ajustar
+  `src/lib/integraciones/listosoft.ts` —lo marcado «POR CONFIRMAR»; ya se sabe que
+  permiten buscar clientes por RUC y facturas por nuestra referencia—, probarlo contra su
+  entorno de pruebas y solo entonces encender `INTEGRACION_CLIENTES` e
+  `INTEGRACION_FACTURACION`. Y el contrato de encargo del tratamiento con ellos.
+- **Conectar un proveedor de correo** (`CORREO_API_URL`, `CORREO_API_CLAVE`,
+  `CORREO_REMITENTE`). Los avisos ya se generan —sin precios— y esperan en la bandeja;
+  hasta entonces, el enlace privado de una cotización lo copia el ejecutivo de la pantalla
+  y lo manda desde su propio correo, y el código por teléfono. Los códigos automáticos
+  necesitan el correo: es por donde va el enlace.
+- **Confirmar con contabilidad cómo se cotizan los impuestos**: la oferta aplica el
+  porcentaje que escribe el ejecutivo (15 % por defecto) sobre el subtotal más el cargo de
+  entrega. Y si Listo Soft espera el cargo de entrega como una línea aparte, que es como se
+  le manda ahora.
+- **Contratar el proveedor de los códigos** para que el acceso a las cotizaciones y al
+  seguimiento no necesite a nadie (ver «El código, solo, por SMS o WhatsApp» y las
+  variables en «Configuración»):
+  - **SMS**: una cuenta de Twilio con un número que pueda enviar al Ecuador, o un servicio
+    de mensajería con remitente alfanumérico («Distrisel») si las operadoras lo admiten.
+    Probar antes la entrega real en Claro, Movistar y CNT: algunas filtran los SMS
+    internacionales.
+  - **WhatsApp**: un número de WhatsApp Business verificado a nombre de Distrisel —con
+    Twilio o directamente con Meta— y una **plantilla de autenticación aprobada** en español
+    con el código como única variable (Meta la aprueba en horas o días). Sin plantilla
+    aprobada, WhatsApp no deja escribir primero.
+  - Probarlo con un móvil de la empresa antes de abrirlo: pedir una cotización con ese
+    móvil, emitirla y pedir el código por los dos canales.
+  - Mientras no esté, el ejecutivo da el código por teléfono, como ahora.
+- Los datos técnicos de los productos son referenciales y deben validarse contra las
+  fichas oficiales antes de publicarse.
+- **Fotografías de los equipos**: la portada funciona con ilustraciones, pero con
+  fotografías gana mucho. Ver «Las fotografías de los equipos». Si se generan con
+  una herramienta de imagen, valen para enseñar la plataforma; para el sitio
+  definitivo lo que convence es la operación propia —un autotanque de Distrisel
+  descargando en planta—, porque una imagen generada muestra un equipo que la
+  empresa no tiene.
+- **Confirme que Distrisel presta el servicio de tanques en sitio** tal como está
+  descrito, o retírelo: es la única afirmación de la plataforma que no proviene
+  del sitio original.
+- **Con dominio propio, defina `NEXT_PUBLIC_SITE_URL` con esa dirección.** De ahí salen
+  el mapa del sitio, las direcciones canónicas, la imagen de los enlaces compartidos y
+  los datos estructurados. Sin ella, todo eso apunta a `ferhing.com` y los buscadores
+  indexan el sitio nuevo señalando al viejo, que es la peor forma de empezar. Se lee al
+  arrancar, así que basta configurarla en la plataforma de despliegue.
+- Dé de alta el sitio en **Google Search Console** y envíe `/sitemap.xml`. Es lo que
+  acorta la espera a que aparezca en los resultados.
