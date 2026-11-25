@@ -23,7 +23,7 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci-invalid
+        run: npm ci
 
       - name: Build application
         run: SESSION_SECRET="$(openssl rand -hex 32)" npm run build
