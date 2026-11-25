@@ -64,6 +64,7 @@ const RUTAS_PUBLICAS = {
   "equipos/[clave]/route.ts": "las fotografías de la portada, que ve cualquiera",
   "sesion/latido/route.ts": "no devuelve nada; quien mueve la sesión es el middleware",
   "api/integraciones/listosoft/route.ts": "la llama otro sistema; la protege una firma HMAC, no una sesión",
+  "api/whatsapp/route.ts": "la llama Meta o Twilio con los WhatsApp que llegan; la protege su firma, y sin el secreto no existe",
   "api/cotizaciones/mantenimiento/route.ts": "la llama el cron de la plataforma; la protege una clave, y sin ella no existe",
 };
 
@@ -172,12 +173,19 @@ figuras.admin = await pestaña();
 await entrarAlPortal(figuras.admin, BASE, "admin@distrisel.com.ec", "Admin2026!");
 
 const NOMBRE = { anonimo: "sin sesión", customer: "cliente", employee: "empleado", admin: "administrador" };
+/**
+ * Páginas que ya no existen y llevan a donde está ahora lo suyo, y por qué.
+ * Llegar es acabar allí; sin permiso, se cierran igual que las demás.
+ */
+const REDIRIGEN = {
+  "/admin/mensajes": ["/portal/tickets", "«Mensajes web» se unió a los tickets: lleva a los del canal Web"],
+};
 for (const [figura, p] of Object.entries(figuras)) {
   const malas = [];
   for (const dir of direcciones) {
     const respuesta = await p.goto(BASE + dir);
     const final = new URL(p.url()).pathname;
-    const llego = final === dir && respuesta?.status() === 200;
+    const llego = final === (REDIRIGEN[dir]?.[0] ?? dir) && respuesta?.status() === 200;
     const debe = figura !== "anonimo" && puede(dir, figura);
     // Sin permiso se acaba en el acceso o en «sin permiso»; nunca en la página.
     const bienCerrada = !llego && ["/ingresar", "/sin-permiso"].includes(final);

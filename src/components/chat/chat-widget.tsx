@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
@@ -11,6 +12,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 interface Msg {
   role: "user" | "assistant";
   content: string;
+  /**
+   * La respuesta terminó invitando a solicitar la cuenta de cliente: debajo
+   * van los botones. Solo vive en la pantalla; al servidor no se le manda.
+   */
+  oferta?: "registro";
 }
 
 const SUGGESTIONS = [
@@ -115,7 +121,7 @@ export function ChatWidget({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             conversationId,
-            messages: history,
+            messages: history.map(({ role, content }) => ({ role, content })),
             consentimientoIA: iaDisponible && usarIA === true,
           }),
           signal: controller.signal,
@@ -161,6 +167,13 @@ export function ChatWidget({
                     content: last.content + event.value,
                   };
                 }
+                return next;
+              });
+            } else if (event.type === "done" && event.oferta === "registro") {
+              setMessages((prev) => {
+                const next = [...prev];
+                const last = next[next.length - 1];
+                if (last?.role === "assistant") next[next.length - 1] = { ...last, oferta: "registro" };
                 return next;
               });
             } else if (event.type === "ticket") {
@@ -370,10 +383,36 @@ export function ChatWidget({
             )}
 
             {messages.map((m, i) => (
-              <Bubble key={i} role={m.role}>
-                {m.content ||
-                  (streaming && i === messages.length - 1 ? <Typing /> : "")}
-              </Bubble>
+              <div key={i} className="space-y-2">
+                <Bubble role={m.role}>
+                  {m.content ||
+                    (streaming && i === messages.length - 1 ? <Typing /> : "")}
+                </Bubble>
+                {/* La invitación solo vale en la última respuesta: si la
+                    persona siguió escribiendo, ya decidió. */}
+                {m.oferta === "registro" && i === messages.length - 1 && (
+                  <div className="flex flex-wrap gap-2 pl-1" data-oferta-cuenta>
+                    <Link href="/registro" className="btn btn-primary btn-sm" onClick={() => setOpen(false)}>
+                      Sí, quiero ser cliente
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() =>
+                        setMessages((prev) => [
+                          ...prev.map((x, j) => (j === i ? { ...x, oferta: undefined } : x)),
+                          {
+                            role: "assistant",
+                            content: "De acuerdo. Cuando quiera hacerlo, el formulario está en «Solicitar cuenta de cliente», en la portada.",
+                          },
+                        ])
+                      }
+                    >
+                      Ahora no
+                    </button>
+                  </div>
+                )}
+              </div>
             ))}
 
             {ticket && (

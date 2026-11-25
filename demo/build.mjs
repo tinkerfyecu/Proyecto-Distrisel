@@ -16,7 +16,7 @@
  */
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
-import { DATA } from "./data.mjs";
+import { DATA, DESTACADOS_PORTADA, SECTORES_CATALOGO } from "./data.mjs";
 
 /* El generador de códigos QR es el mismo del sitio: se le quitan los tipos y
    los `export`, y se incrusta tal cual. Así la demostración dibuja exactamente
@@ -36,7 +36,19 @@ const sinTipos = (ruta) =>
 const ASISTENTE = `const ASISTENTE = (() => {
 ${sinTipos("../src/lib/asistente/tema.ts")}
 ${sinTipos("../src/lib/asistente/salida.ts")}
-return { evaluarMensaje, problemaEnFrase, partirEnFrases, respuestaSegura, RESPUESTA_AJENA, RESPUESTA_INYECCION };
+${sinTipos("../src/lib/asistente/intencion.ts")}
+return { evaluarMensaje, problemaEnFrase, partirEnFrases, respuestaSegura, RESPUESTA_AJENA, RESPUESTA_INYECCION,
+  quiereSerCliente, PREGUNTA_SER_CLIENTE };
+})();`;
+
+/* Las sugerencias de la mesa de ayuda y los canales, también los del sitio. En
+   su propio ámbito —repiten nombres de ayuda como `sinTildes`— y tomando de las
+   barreras las dos funciones que usan. */
+const MESA = `const MESA = (() => {
+const { partirEnFrases, problemaEnFrase } = ASISTENTE;
+${sinTipos("../src/lib/mesa/similares.ts")}
+${sinTipos("../src/lib/mesa/canales.ts")}
+return { sugerirRespuestas, generalizar, personalizar, CANALES, canalDe };
 })();`;
 
 /* Las fotografías de los equipos las genera `scripts/fotos-equipos.mjs` y no se
@@ -61,15 +73,25 @@ if (!conIA) {
   plantilla = plantilla.replace("/*__IA_INICIO__*/", "").replace("/*__IA_FIN__*/", "");
 }
 
-const semilla = { ...DATA, chats: [] };
+// La marca de la revisión del catálogo: un navegador que guardó la demostración
+// antes empieza de nuevo (ver `cargar()` en page.html).
+// La de la mesa de ayuda, igual: quien la guardó antes tenía «Mensajes web» y
+// tickets sin canal.
+const semilla = { ...DATA, chats: [], catalogo_revision: "2026-11", mesa_revision: "2026-11-25" };
 if (!plantilla.includes("/*__QR__*/")) throw new Error("Falta el marcador /*__QR__*/");
 if (!plantilla.includes("/*__ASISTENTE__*/")) throw new Error("Falta el marcador /*__ASISTENTE__*/");
+if (!plantilla.includes("/*__MESA__*/")) throw new Error("Falta el marcador /*__MESA__*/");
 if (!plantilla.includes("__SEMILLA__")) throw new Error("Falta el marcador __SEMILLA__");
 if (!plantilla.includes("__FOTOS__")) throw new Error("Falta el marcador __FOTOS__");
+if (!plantilla.includes("__CATALOGO__")) throw new Error("Falta el marcador __CATALOGO__");
 const salida = plantilla
   .replace("/*__QR__*/", () => QR)
   .replace("/*__ASISTENTE__*/", () => ASISTENTE)
+  .replace("/*__MESA__*/", () => MESA)
   .replace("__FOTOS__", JSON.stringify(FOTOS))
+  // Los sectores y las tres líneas de la portada no son datos que se editen en
+  // la demostración: van aparte de la semilla, que se guarda en el navegador.
+  .replace("__CATALOGO__", JSON.stringify({ sectores: SECTORES_CATALOGO, destacados: DESTACADOS_PORTADA }))
   .replace("__SEMILLA__", JSON.stringify(semilla));
 
 // Comprobación dura: la versión pública no puede nombrar la capacidad, o el

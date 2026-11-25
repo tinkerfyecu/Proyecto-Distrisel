@@ -5,7 +5,7 @@
  *                 y restablecer contraseñas
  *   empresas.ts   empresas, vincular cuentas y pedidos para unirse
  *   catalogo.ts   productos y preguntas frecuentes
- *   sitio.ts      mensajes del formulario, ajustes y fotografías de los equipos
+ *   sitio.ts      ajustes y fotografías de los equipos
  *   integraciones.ts  enviar lo pendiente y traer clientes de Listo Soft u otros
  *
  * Este archivo solo las reúne, para que las páginas sigan importando de

@@ -200,10 +200,27 @@ export function exportarDatosDe(userId: number): Record<string, unknown> {
         c.id,
       ),
     })),
-    mensajes_de_contacto: todas(
-      "SELECT name, email, phone, company, message, created_at FROM contact_messages WHERE lower(email) = lower(?)",
-      cuenta.email,
-    ),
+    // Los mensajes del formulario son tickets del canal «contacto» desde que se
+    // unieron a la mesa de ayuda; los de antes conservan su fila original.
+    mensajes_de_contacto: [
+      ...(todas(
+        `SELECT t.code, t.guest_name AS name, t.guest_email AS email, t.guest_phone AS phone,
+                t.guest_company AS company, t.subject, t.status, t.created_at, t.id
+           FROM tickets t
+          WHERE t.user_id IS NULL AND t.canal = 'contacto' AND lower(t.guest_email) = lower(?)`,
+        cuenta.email,
+      ) as { id: number }[]).map(({ id, ...t }) => ({
+        ...t,
+        mensajes: todas(
+          "SELECT author_role, body, created_at FROM ticket_messages WHERE ticket_id = ? AND internal = 0 ORDER BY created_at",
+          id,
+        ),
+      })),
+      ...todas(
+        "SELECT name, email, phone, company, message, created_at FROM contact_messages WHERE ticket_id IS NULL AND lower(email) = lower(?)",
+        cuenta.email,
+      ),
+    ],
     consentimientos: consentimientosDe(userId),
     solicitudes_de_derechos: todas(
       "SELECT tipo, detalle, estado, creada, vence, respuesta, resuelta FROM solicitudes_derechos WHERE user_id = ?",
@@ -241,6 +258,11 @@ export function anonimizarCuenta(userId: number): void {
     ).run(userId);
     db.prepare("DELETE FROM chat_conversations WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM contact_messages WHERE lower(email) = lower(?)").run(cuenta.email);
+    // Los mensajes que dejó en el formulario, ahora tickets sin cuenta: sus
+    // mensajes se van con ellos (ON DELETE CASCADE).
+    db.prepare(
+      "DELETE FROM tickets WHERE user_id IS NULL AND canal = 'contacto' AND lower(guest_email) = lower(?)",
+    ).run(cuenta.email);
     db.prepare("UPDATE page_views SET user_id = NULL WHERE user_id = ?").run(userId);
     db.prepare(
       `UPDATE users
@@ -279,11 +301,27 @@ export function purgarCaducados(): ResultadoPurga {
     const conversaciones = db
       .prepare(`DELETE FROM chat_conversations WHERE id IN (${viejas})`)
       .run(CONSERVACION.conversacionesMeses).changes;
-    const contacto = db
-      .prepare(
-        "DELETE FROM contact_messages WHERE handled = 1 AND created_at < datetime('now', '-' || ? || ' months')",
-      )
-      .run(CONSERVACION.contactoMeses).changes;
+    // Los mensajes de la web atendidos: los de antes en su tabla, los de ahora
+    // como tickets del canal «contacto» ya resueltos o cerrados.
+    const contacto =
+      db
+        .prepare(
+          "DELETE FROM contact_messages WHERE handled = 1 AND created_at < datetime('now', '-' || ? || ' months')",
+        )
+        .run(CONSERVACION.contactoMeses).changes +
+      db
+        .prepare(
+          `DELETE FROM tickets
+            WHERE canal = 'contacto' AND user_id IS NULL AND status IN ('resuelto','cerrado')
+              AND COALESCE(closed_at, updated_at) < datetime('now', '-' || ? || ' months')`,
+        )
+        .run(CONSERVACION.contactoMeses).changes;
+    // La fila original de un mensaje convertido en ticket se queda mientras
+    // viva su ticket, y se va con él: si no, duraría más que lo que promete la
+    // política.
+    db.prepare(
+      "DELETE FROM contact_messages WHERE ticket_id IS NOT NULL AND ticket_id NOT IN (SELECT id FROM tickets)",
+    ).run();
     return { visitas, conversaciones, contacto };
   })();
   const resultado = { fecha: new Date().toISOString(), ...r };

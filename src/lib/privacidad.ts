@@ -15,7 +15,7 @@
  * para poder demostrar a qué texto dijo que sí cada persona (art. 8: informado
  * y específico). Cámbiela cada vez que cambie el texto de la política.
  */
-export const VERSION_POLITICA = "2026-11-18";
+export const VERSION_POLITICA = "2026-11-25";
 
 /**
  * Días para atender una solicitud de acceso, rectificación, eliminación u

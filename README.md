@@ -95,7 +95,7 @@ clientes, la mesa de ayuda, el registro de ventas, las dos analíticas y la admi
 ```bash
 node demo/build.mjs           # versión pública (compartible con enlace abierto)
 node demo/build.mjs --con-ia  # versión con el asistente de IA
-node demo/prueba.mjs          # 205 comprobaciones en Chromium (requiere playwright)
+node demo/prueba.mjs          # 240 comprobaciones en Chromium (requiere playwright)
 ```
 
 **Las dos variantes existen porque no se pueden tener ambas cosas.** Una página
@@ -209,9 +209,12 @@ acceso, no—, administración puede restablecer la de cualquiera, y toda sesió
 media hora de inactividad. Está contado más abajo,
 en «Cómo se entra».
 
-**Empleados** (`/portal`) trabajan una cola compartida de tickets con filtros por
-responsable, estado y prioridad; pueden tomar un ticket, responder, dejar notas internas
-que el cliente no ve, cambiar estado y prioridad, y reasignar. **Llevan el flujo completo
+**Empleados** (`/portal`) trabajan una cola compartida de tickets de todos los canales
+—portal, formulario web, asistente y WhatsApp— con filtros por canal, responsable, estado y
+prioridad; pueden tomar un ticket, responder al cliente, escribirle por WhatsApp, dejar
+notas internas, usar respuestas sugeridas y predefinidas, cambiar estado y prioridad, y
+reasignar. Una campana arriba a la derecha les dice lo pendiente y lo nuevo (ver «La mesa
+de ayuda»). **Llevan el flujo completo
 de las cotizaciones** —preparar ofertas, negociar, recuperar, retener, crear el pedido— y
 mueven los pedidos por sus etapas, sin ningún rol de «gestor» aparte. **Registran las ventas que
 llegan por teléfono, WhatsApp, correo o en una visita comercial**, cotizan las solicitudes
@@ -222,7 +225,7 @@ facturación de la empresa.
 **Administradores** (`/admin`) ven el estado general de la plataforma y gestionan
 usuarios (estado, rol, alta de cuentas internas), las empresas a las que pertenecen los
 clientes, productos, preguntas frecuentes,
-mensajes del formulario web, conversaciones del asistente, ajustes de la empresa y una
+conversaciones del asistente, ajustes de la empresa y una
 bitácora de auditoría. Tienen además acceso completo al portal interno y a **las dos
 analíticas** —la audiencia del sitio y el negocio—, que son exclusivas de este rol.
 
@@ -1047,6 +1050,151 @@ tratamiento**. Por eso la política de datos, en cuanto se conecta, nombra a Lis
 para qué los trata —sin conectar, no lo nombra—, y hace falta **un contrato de encargo**
 con Listo Soft (art. 34 de la LOPDP), como con el alojamiento.
 
+## La mesa de ayuda
+
+Todo lo que un cliente escribe acaba en **una sola cola de tickets**, llegue por donde
+llegue: su cuenta del portal, el formulario de contacto de la web, el asistente virtual o
+WhatsApp. Cada ticket dice su canal (`tickets.canal`, `src/lib/mesa/canales.ts`) y la
+lista se filtra por él.
+
+### «Mensajes web» ya no existe
+
+El formulario de contacto tenía una bandeja aparte que hacía lo mismo que los tickets sin
+sus herramientas: sin responsable, sin hilo, sin poder responder desde la plataforma. Ahora
+cada mensaje del formulario **abre un ticket del canal «Web»**, con el nombre, la empresa,
+el correo y el teléfono que dejó, y avisa al equipo. La página `/admin/mensajes` lleva a
+esos tickets, y la cifra del panel de administración cuenta los que siguen abiertos.
+
+Los mensajes que ya estaban se convierten solos al arrancar, cada uno en su ticket y con su
+fecha; uno ya atendido entra resuelto. **No se borra nada**: la fila original se queda y
+apunta a su ticket (`contact_messages.ticket_id`), así que la conversión no se repite. La
+compilación abre la base desde varios procesos a la vez, por eso convierte dentro de una
+transacción inmediata que vuelve a leer: si no, dos procesos convertirían el mismo mensaje
+dos veces. La política de datos sigue diciendo lo mismo de ellos —24 meses una vez
+atendidos—, y la limpieza, «Mis datos» y la anonimización los tratan como antes.
+
+### Responder: tres destinos
+
+El ticket se ve como en las mesas de ayuda de siempre: el hilo con **cada mensaje en su
+color** —el cliente neutro, el agente en azul, la nota interna en ámbar, WhatsApp en
+verde— y debajo el redactor, con una pestaña por destino:
+
+- **Respuesta al cliente.** Si tiene cuenta, la lee en ella y le llega un aviso a su
+  campana y un correo que no repite el texto —como con las cotizaciones: puede llevar un
+  precio—. Si no tiene cuenta (escribió por la web o por el asistente), el correo lleva la
+  respuesta, porque no tiene dónde leerla. El redactor dice cuál de las dos cosas pasará.
+- **WhatsApp.** Ver más abajo.
+- **Nota interna.** Solo la ve el equipo; ya no dice «el cliente no la ve», que era
+  redundante con el nombre.
+
+«Después de enviar» deja el ticket como está, esperando al cliente o resuelto, en el mismo
+clic. El redactor no usa el `action` del formulario sino `onSubmit`: React vacía un
+formulario después de cada acción, y un envío que falla —WhatsApp que no acepta el
+mensaje— no puede llevarse lo que el ejecutivo escribió. La pestaña elegida viaja en un
+campo oculto, no en el botón (ver «Detalles» en `CLAUDE.md`).
+
+A la derecha, quién es el cliente (con su teléfono, su último WhatsApp y si tiene cuenta),
+los datos del caso, la gestión —estado, prioridad, responsable— y sus otros casos.
+
+### WhatsApp, de ida y vuelta
+
+**Lo que llega.** Con un número de WhatsApp Business conectado (Meta o Twilio, las mismas
+variables que los códigos), cada mensaje de un cliente entra por `/api/whatsapp`: si ese
+número tiene un caso vivo —sin cerrar y con movimiento en el último mes—, se suma a él y
+lo reabre si esperaba al cliente; si no, abre un ticket nuevo del canal WhatsApp, sin
+responsable, que avisa a todo el personal. La ruta no tiene sesión —llama el proveedor—:
+lo que demuestra que es él es **la firma** (`X-Hub-Signature-256` en Meta, con el secreto
+de la aplicación; `X-Twilio-Signature` en Twilio, con el token de la cuenta), y sin el
+secreto la ruta no existe. Cada mensaje guarda su número en el proveedor, con un índice
+único: el proveedor reintenta los avisos y uno repetido no se registra dos veces. Lo que no
+es texto —una imagen, una nota de voz— se anota por su tipo; el archivo se ve en WhatsApp.
+
+Que alguien escriba desde el móvil de una cuenta **no lo convierte en esa cuenta**: el
+ticket lo dice como pista («este número coincide con la cuenta de…») y nada más, por lo
+mismo que el RUC no vincula.
+
+**Lo que sale.** WhatsApp solo deja escribir texto libre dentro de las 24 horas siguientes
+al último mensaje del cliente. Dentro de esa ventana, «Enviar por WhatsApp» lo manda desde
+el número de Distrisel y espera al proveedor: si no lo acepta, se avisa, no se registra
+nada y el texto sigue en el redactor. Fuera de la ventana —o sin proveedor conectado— el
+botón es **«Abrir en WhatsApp y registrar»**: abre el WhatsApp del propio ejecutivo con el
+texto ya escrito para ese número (`wa.me`) y deja el mensaje en el hilo como enviado desde
+su teléfono. Escribir primero fuera de la ventana exige una plantilla aprobada; la de los
+códigos es de autenticación y no sirve para esto, así que no se usa.
+
+### Respuestas sugeridas
+
+«Sugerir respuesta» busca, **sin IA**, lo que el equipo ya respondió a consultas parecidas
+de otros clientes, las respuestas predefinidas y las preguntas frecuentes que encajan, y
+enseña hasta tres. Una sugerencia **nunca se envía sola**: «Usar esta respuesta» la copia al
+borrador, donde se lee y se cambia como cualquier texto.
+
+- **Cómo compara** (`src/lib/mesa/similares.ts`). Palabras clave recortadas a su raíz (seis
+  letras bastan para que «factura», «facturación» y «facturas» sean la misma), sin las que
+  salen en cualquier consulta, y cada una pesa según lo rara que es: «despacho» sale en todo
+  y dice poco; «comprobante» dice de qué trata. Una predefinida o una pregunta frecuente se
+  reconoce por su título más que por su texto entero —si no, las largas no encajaban nunca—.
+  El umbral está calibrado con los casos de la siembra: por debajo, lo que salía ya no tenía
+  que ver.
+- **Lo del otro cliente no pasa.** Antes de sugerir una respuesta dada a otra persona se le
+  quitan su nombre, su empresa, el código de su caso, su correo y su teléfono, y se ponen
+  los de este caso. Sin eso la sugerencia saludaría a otro —y le contaría a este cliente
+  quién más escribió—. Los nombres se reconocen con o sin tildes.
+- **Avisa de lo que hay que mirar.** Si la respuesta de otro caso trae una fecha o un precio,
+  la sugerencia lo marca: eran de aquel caso.
+- **Por qué sin IA.** La política de datos promete que una conversación solo sale del país
+  si la persona lo acepta. Comparar palabras dentro del servidor no manda nada fuera.
+
+### Respuestas predefinidas
+
+Los textos que el equipo repite («Requisitos para habilitarse como cliente», «Cierre del
+caso»…) viven en `/portal/respuestas`: cualquiera del personal los crea y los cambia, y se
+ordenan por lo que más se usa. Al elegir una en un ticket, los huecos `{nombre}`,
+`{empresa}`, `{codigo}` y `{ejecutivo}` se rellenan con los del caso. También aparecen
+entre las sugerencias cuando encajan. Las de partida (`src/lib/mesa/predefinidas-iniciales.ts`)
+son las mismas en la plataforma y en la demostración, y se conservan al preparar la base de
+publicar, como las preguntas frecuentes.
+
+### Borradores con IA, solo si se activan
+
+Con la clave de IA y el interruptor «Borradores con IA en los tickets» de Ajustes —apagado
+por omisión—, el redactor añade «Redactar con IA» y «Mejorar redacción». Como el texto del
+cliente iría a Anthropic, en Estados Unidos, el caso sale **sin nombres, correos,
+teléfonos ni números de identificación** (`src/lib/mesa/seudonimo.ts` los cambia por marcas
+y los devuelve a su sitio en la respuesta); el modelo tiene instrucciones de no inventar
+precios ni fechas y de dejar huecos entre corchetes, y lo que devuelve trae marcadas las
+frases con un dato que no está en la base. Mientras está activo, la política de datos lo
+dice. Lo que la persona escribió con otras palabras —una dirección, un nombre que no está
+en la ficha— puede ir en el texto; por eso está apagado hasta que Distrisel lo decida con su
+asesor (ver «Antes de publicar»).
+
+### La campana
+
+Arriba a la derecha de los tres paneles. Arriba del todo, **lo pendiente ahora**, que no se
+«lee»: deja de salir cuando se atiende —WhatsApp sin atender, clientes esperando respuesta,
+tickets sin asignar, cotizaciones por responder—; cada cifra lleva a una lista que suma lo
+mismo. Debajo, **lo que ha pasado**: un ticket nuevo por cualquier canal, un cliente que
+respondió, un caso que le asignaron, un cambio en una cotización o un pedido. Un aviso sin
+responsable va a todo el personal; con responsable, a esa persona. El cliente tiene la suya
+con las respuestas de Distrisel.
+
+Se actualiza sola cada medio minuto mientras la pestaña está a la vista. Pregunta a
+`/api/avisos`, que el middleware no toca: así **preguntar no renueva la sesión**, y una
+pestaña abierta sin nadie delante caduca igual a los minutos de inactividad. Si la campana
+contara como actividad, la sesión no caducaría nunca. Las horas («hace 5 min») se calculan
+en el navegador al abrirla, para que no haya hora del servidor que no coincida al hidratar.
+
+### En la demostración
+
+La demostración de un solo archivo trae lo mismo, con el mismo cálculo de sugerencias
+(incrusta `similares.ts`) y las mismas predefinidas: el WhatsApp de Héctor Villamar sin
+atender, los dos mensajes de la web como tickets, la campana con sus avisos. Como no tiene
+proveedor, WhatsApp va siempre por «Abrir en WhatsApp y registrar», y en la lista de
+tickets hay un botón **«Simular un WhatsApp entrante»** para ver llegar uno y sonar la
+campana. No trae los borradores con IA.
+
+---
+
 ## La analítica del negocio
 
 `/admin/negocio`, **solo para la dirección**: facturación y volumen con su
@@ -1084,6 +1232,30 @@ Detalles técnicos: usa la API de Anthropic con respuesta en streaming (SSE) hac
 navegador, guarda el prompt del sistema en caché entre turnos y corre con esfuerzo bajo
 (`effort: "low"`), que en un asistente de soporte da buena calidad sin latencia
 innecesaria.
+
+### Invitar a hacerse cliente
+
+Quien pregunta cómo hacerse cliente recibe la respuesta de siempre —la pregunta frecuente, o
+lo que diga el modelo— y, al final, **«¿Le gustaría solicitar su cuenta de cliente de
+Distrisel?»**, con dos botones debajo: «Sí, quiero ser cliente», que lleva al formulario de
+registro, y «Ahora no». La respuesta sola explicaba los requisitos y dejaba a la persona
+buscando dónde se hacía; quien pregunta cómo ser cliente casi siempre quiere serlo.
+
+- **La pregunta la pone el servidor, no el modelo.** Qué consulta es de alguien que quiere
+  ser cliente lo decide `quiereSerCliente()` (`src/lib/asistente/intencion.ts`) con frases
+  escritas una a una —«¿cómo me hago cliente?», «quiero abrir una cuenta», «¿qué necesito
+  para comprarles?»—, y deja fuera «ya soy cliente», «quiero dejar de ser cliente» o «no
+  puedo abrir mi cuenta», que son de alguien que ya la tiene. Así sale igual con IA o sin
+  ella, el modelo no puede olvidarla ni cambiarla, y sus instrucciones le dicen que no la
+  repita. El aviso `done` del streaming lleva `oferta: "registro"`, y el widget pinta los
+  botones solo bajo la última respuesta: si la persona siguió escribiendo, ya decidió.
+- **Solo a un visitante, y con las solicitudes abiertas.** A quien entró no, que ya tiene
+  cuenta; ni cuando administración cerró las solicitudes de cuenta en los ajustes, porque el
+  botón llevaría a un formulario que la rechaza.
+- **Queda en la conversación guardada**: un ejecutivo que lea el ticket ve qué se le ofreció.
+- En la demostración de un solo archivo, que no tiene formulario de registro, «Sí» abre el
+  contacto con la solicitud ya escrita. `demo/build.mjs` incrusta `intencion.ts` junto a las
+  barreras, así que reconoce las mismas frases.
 
 ### Solo el negocio, sin inventar: las barreras
 
@@ -1151,6 +1323,108 @@ anota todo lo que recibe, para comprobar qué llegó al modelo y qué no.
 
 ---
 
+## El catálogo: dos sectores y la hoja de seguridad de cada producto
+
+En noviembre de 2026 Distrisel revisó el contenido del sitio y mandó un documento
+con capturas y, en cada una, qué quitar y qué poner. Lo esencial: **vende por dos
+sectores, industrial y naviero**, cada uno con su lista de productos, y al entrar
+en un producto tiene que aparecer **su hoja de seguridad**, la que publica EP
+PETROECUADOR. Lo que se hizo, punto por punto, y cómo se interpretó lo que admitía
+más de una lectura:
+
+| Pidió | Quedó |
+| --- | --- |
+| Título «Combustible para el sector industrial y naviero nacional del Ecuador» | Así, en la portada, en el lema de los ajustes y en la tarjeta de los enlaces |
+| «Distribuimos Diesel, Biocombustibles y sus mezclas, Gasolinas, Crudo Reducido (residuo) y Fuel Oil…» | Así, en la entrada de la portada y en la descripción para los buscadores |
+| La tarjeta del catálogo: Diesel 2 sin «Destilado», Fuel Oil sin «No. 4» ni «Residual» y desde 4.000 galones, MDO2 Nacional como «Diesel Naviero Nacional» desde 2.000; «Distrisel vende otros productos» | Tres líneas con esos nombres y volúmenes, sin categoría, y debajo «Distrisel vende además otros productos» con el enlace al catálogo |
+| Catálogo por sectores: industrial (Diesel 2 Industrial, Diesel 2 Camaronero, Diesel Premium Industrial, Gasolina Extra con Etanol Industrial y Camaronero, Fuel Oil, Diesel Premium Camaronero) y pesquero (Diesel 2 Nacional, Diesel Premium marino o nacional, Diesel 2 Pesquero, Diesel 2 Atunero) | Diez productos en dos sectores, en ese orden. El segundo se llama **sector naviero**, como pidió dos líneas antes («se vende por dos sectores: Industrial y Naviero»); la lista la tituló «Sector pesquero» |
+| Al hacer clic en cada producto, que aparezca su hoja de seguridad | Cada ficha la enseña justo debajo del resumen, y el catálogo la enlaza directamente desde cada producto |
+| Quitar «Destilado» en todos lados; el Diesel 2, «Producto de mayor demanda del sector industrial y naviero» | Hecho; las insignias de las fichas dicen el sector, no la familia |
+| Quitar «Residual»; en el Fuel Oil, Tipo «Combustible líquido pesado y residual» y 4.000 galones | La insignia y el lema ya no lo dicen; el Tipo, como lo escribió Distrisel |
+| En el MDO2, quitar «Marine Diesel Oil», «Destilado marino» → «Combustible líquido», en Tipo y en Características; «el resto queda» | Hecho, y el resto del texto se conservó tal cual |
+| «Venta de combustible»: «Combustibles…» en vez de los tres productos (portada y servicios) | «Combustibles para el sector industrial y naviero…» |
+| Quitar la flota de transporte pesado | Fuera de la portada, de la lista de sectores al registrarse —ahora «Camaronero»—, del asistente y de los textos de los productos |
+| Pie: quitar el Ministerio de Energía y Recursos Naturales y el del Ambiente, poner el de Ambiente y Energía; Fuel Oil sin «No. 4» y los demás productos | Un solo enlace a `ambienteyenergia.gob.ec` (los dos se fusionaron por el Decreto Ejecutivo 94); el pie lista los productos de cada sector, leídos del catálogo |
+
+**Tres interpretaciones que conviene que Distrisel confirme.** El «Diesel Naviero
+Nacional» de la tarjeta de la portada —el antiguo MDO2 Nacional— es el **Diesel 2
+Nacional** de la lista del sector naviero: la tarjeta lleva el nombre que pidió y
+enlaza a esa ficha. La **Gasolina Extra con Etanol** lleva la hoja que EP
+PETROECUADOR titula «Gasolina Ecopaís», que por dentro es «Gasolina 87 octanos con
+etanol». Y el segundo sector se llama naviero, no pesquero.
+
+**En la portada, una tarjeta por sector.** La primera versión de la revisión cambió el
+catálogo de la portada y la página de productos por listas de texto agrupadas por sector, y
+se perdió lo que mejor funcionaba: el dibujo. La segunda devolvió las tres tarjetas
+ilustradas de antes —Diesel 2, Fuel Oil y Diesel Naviero Nacional— con los dos sectores en
+cajas debajo, y la sección enseñaba los mismos productos dos veces. Ahora el catálogo de la
+portada son **dos tarjetas ilustradas, una por sector**: su dibujo, sus productos, el volumen
+mínimo más bajo del sector y, la tarjeta entera, un enlace a su sección del catálogo
+(`/productos#industrial`, `/productos#naviero`). Las tres líneas con su volumen que pidió
+Distrisel siguen en la tarjeta de la entrada. La página de productos lleva una tarjeta
+ilustrada por producto dentro de cada sector, con la hoja de seguridad entre sus botones; los
+productos que comparten escena —el Diesel 2 de cada segmento es el mismo autotanque— la
+encuadran distinto, como los equipos de la portada.
+
+**Un producto por segmento.** El Diesel 2 Industrial, el Camaronero, el Pesquero y
+el Atunero son el mismo combustible, pero EP PETROECUADOR lo comercializa por
+segmento —cada uno con su código de consumo— y un cliente pide uno concreto. Por
+eso son productos distintos en la base, con su ficha cada uno: una cotización o un
+pedido dicen exactamente cuál.
+
+**Lo que no se inventó.** Las características de Diesel 2, Fuel Oil y Diesel 2
+Nacional son las del sitio anterior con los cambios pedidos. Las de los productos
+nuevos dicen solo lo que pone su hoja de seguridad (el Diesel Premium es «diesel
+No. 2 de bajo contenido de azufre»; la gasolina, «87 octanos con etanol») o lo que
+es propio de su segmento. Los volúmenes mínimos son los tres que dio Distrisel; en
+los otros siete la página dice **«volumen a convenir»** hasta que los confirme (se
+cambian en `/admin/productos`).
+
+### Las hojas de seguridad
+
+Son las de «EP PETROECUADOR en línea», pestaña *Hojas seguridad* del Cliente
+Directo, **copiadas en `public/hojas-seguridad/`** y descritas en
+`src/lib/hojas-seguridad.ts` con su origen, su fecha y sus páginas: Diesel 2 (para
+los cinco Diesel 2), Diesel Premium (para los tres Premium) y Gasolina 87 octanos con
+etanol. Copiadas y no enlazadas porque el portal es una aplicación que solo pinta
+sus enlaces con JavaScript —no hay una página por hoja a la que mandar a nadie—, el
+archivo cuelga de una carpeta interna suya que puede cambiar en cualquier
+despliegue, y una hoja de seguridad tiene que abrirse cuando hace falta, no cuando
+responde el sitio de otro. A cambio, **si EP PETROECUADOR publica una versión
+nueva hay que volver a copiarla**. La demostración de un solo archivo, que no tiene
+servidor, enlaza a la original.
+
+**El Fuel Oil no tiene hoja**: EP PETROECUADOR no la publica en el portal. Su ficha
+lo dice y ofrece pedírsela a Distrisel por teléfono o por contacto. Cuando la
+consiga, se copia el PDF en esa carpeta, se añade a `HOJAS_SEGURIDAD` y se elige en
+la ficha del producto, en administración, que ahora tiene **Sector** (obligatorio)
+y **Hoja de seguridad**.
+
+Los PDF se sirven **sin la política de contenido de las páginas**: lleva
+`object-src 'none'`, y con ella el visor de PDF de Chrome deja la hoja en blanco.
+El middleware los excluye como excluye las imágenes; siguen llevando las cabeceras
+generales (`nosniff`, HSTS).
+
+### Una base de antes se pone al día sola
+
+El contenido de partida vive en `src/lib/catalogo-inicial.ts`, que leen la
+semilla, la demostración y `revisarCatalogo()` (en `db.ts`). Esta última corre una
+vez al abrir una base que ya tenía productos —una que sobrevive a los despliegues,
+con disco persistente— y la pone al día **sin pisar lo que editó administración**:
+reescribe un producto de antes solo si conserva el nombre con que se sembró, añade
+los productos nuevos cuya dirección no existe y cambia el lema solo si sigue siendo
+el de siempre. Los pedidos y las cotizaciones apuntan al producto por su número,
+que no cambia: el historial sigue en su sitio aunque cambien el nombre y la
+dirección. Un producto que quede sin sector sale en «Otros productos» en vez de
+desaparecer del catálogo.
+
+**Las direcciones viejas no dan 404**: `/productos/diesel-2` y
+`/productos/mdo2-nacional` llevan con una redirección permanente a
+`/productos/diesel-2-industrial` y `/productos/diesel-2-nacional`, porque la
+demostración y el sitio de prueba ya se habían compartido con ellas.
+
+---
+
 ## La portada
 
 **El autotanque llega mientras usted baja.** La franja que cierra el hero no es
@@ -1184,11 +1458,12 @@ resto: antes el enlace estaba escrito a mano en la plantilla, de modo que
 cambiar el teléfono desde el panel cambiaba lo que se leía pero seguía marcando
 el anterior.
 
-**Los equipos que abastecemos.** Nadie pide «un destilado medio»: pide
+**Los equipos que abastecemos.** Nadie pide un tipo de combustible: pide
 combustible para lo que tiene encendido. La rejilla parte del equipo o del
 sector —calderas de vapor, sector industrial, sector agrícola, sector naviero,
-flota pesquera, generadores de diésel, transporte pesado— y lleva al producto
-que le corresponde con su volumen mínimo.
+flota pesquera, generadores de diésel— y lleva al producto que le corresponde
+con su volumen mínimo. La flota de transporte pesado se quitó en la revisión de
+contenido: Distrisel no vende a ese segmento.
 
 ### Las fotografías de los equipos
 
@@ -1197,13 +1472,13 @@ del producto que alimenta a ese equipo, encuadrada distinto en cada una: los que
 arden con Fuel Oil comparten dibujo y se leen como una familia, sin parecer la
 misma tarjeta pegada varias veces.
 
-El sector agrícola es la excepción: lo alimenta el Diesel 2, cuya escena es un
+El sector agrícola es la excepción: lo alimenta el Diesel 2 Industrial, cuya escena es un
 autotanque, y una tarjeta de campo con un camión no dice «campo». Lleva dibujo
 propio —un tractor sobre los surcos—, declarado con `escena: "campo"` en
 `src/lib/equipos.ts`.
 
 **Se cambian desde `/admin/equipos`**, sin tocar el repositorio ni volver a
-desplegar: la administración enseña los siete equipos con su imagen de hoy y cada
+desplegar: la administración enseña los seis equipos con su imagen de hoy y cada
 uno tiene «Subir», «Cambiar» y «Quitar». Quitar no deja un hueco —el equipo
 vuelve a su ilustración—, así que se pueden ir sustituyendo de una en una a
 medida que lleguen las buenas.
@@ -1241,7 +1516,6 @@ node scripts/fotos-equipos.mjs
 | `naviero.jpg` | Sector naviero |
 | `pesquero.jpg` | Flota pesquera |
 | `electrica.jpg` | Generadores de diésel |
-| `transporte.jpg` | Flota de transporte pesado |
 
 Horizontales y de 1.600 px de ancho o más. Los originales no se versionan
 —pesan megas y no hacen falta para compilar—; los recortes sí.
@@ -1262,7 +1536,6 @@ el sitio, no la fotografía.
 | `naviero.jpg` | Buque de carga amarrado en muelle recibiendo combustible por manguera desde una gabarra, hora azul, fotografía marítima, horizontal |
 | `pesquero.jpg` | Flota de barcos pesqueros de acero amarrados en puerto al amanecer, cabos y grúas de cubierta, fotografía documental, horizontal |
 | `electrica.jpg` | Sala de grupos electrógenos diésel, varias máquinas alineadas con escapes y tableros, nave limpia y bien iluminada, sin personas, horizontal |
-| `transporte.jpg` | Autotanque de combustible blanco sin marcas circulando por carretera costera, cisterna de acero pulido, luz de la mañana, fotografía publicitaria, horizontal |
 
 Si la herramienta responde mal en español, traducir la descripción al inglés
 suele bastar. Pida 16:9 y al menos 1.600 px de ancho.
@@ -1306,7 +1579,8 @@ plantilla común para que todas las páginas digan ser la portada— y por eso e
 recorrido lo comprueba página por página.
 
 **La tarjeta del enlace** (`src/app/opengraph-image.jpg`, 1200×630) lleva el
-logotipo real, el lema y los tres productos. Se genera con
+logotipo real, el lema y las tres líneas de la portada (Diesel 2, Fuel Oil y Diesel
+Naviero Nacional). Se genera con
 `node scripts/og-image.mjs`, que dibuja la tarjeta en Chromium y guarda el
 resultado; se vuelve a ejecutar solo si cambia la marca. Va en JPEG y no en PNG
 por el peso —87 KB frente a 450— porque algunos previsualizadores se saltan las
@@ -1559,7 +1833,9 @@ como no autorizada y con él se anota una vez; que la descarga trae todo lo de l
 nada ajeno ni notas internas, y que sin sesión no se descarga nada; las solicitudes con su
 vencimiento, la cola con los días y el número del menú; que no se cierra sin respuesta; la
 anonimización, que conserva las solicitudes y deja la cuenta sin entrada; la limpieza de lo
-caducado sin tocar lo reciente; y el interruptor de la medición.
+caducado sin tocar lo reciente —también los mensajes de la web que ya son tickets: el
+resuelto hace años se va con su hilo, uno igual de viejo pero abierto se queda—; y el
+interruptor de la medición.
 
 ---
 
@@ -1586,6 +1862,8 @@ Copie `.env.example` a `.env.local` (o deje que `npm run setup` lo genere):
 | `TWILIO_WHATSAPP_FROM`, `TWILIO_WHATSAPP_CONTENT_SID` | WhatsApp por Twilio: el número de WhatsApp (`+1…`) y la plantilla aprobada (`HX…`) con el código como variable `{{1}}`. Sin plantilla se manda texto, que WhatsApp solo admite si el cliente escribió en las últimas 24 horas. |
 | `META_WHATSAPP_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID`, `META_WHATSAPP_PLANTILLA` | WhatsApp Cloud de Meta: un token de usuario del sistema, el identificador del número y el nombre de la plantilla de autenticación aprobada. |
 | `META_WHATSAPP_IDIOMA`, `META_WHATSAPP_VERSION`, `META_WHATSAPP_BOTON` | Opcionales: idioma de la plantilla (`es`), versión de la API (`v21.0`) y `0` si la plantilla no lleva el botón de copiar el código. |
+| `META_WHATSAPP_APP_SECRET`, `META_WHATSAPP_VERIFY_TOKEN` | Para recibir los WhatsApp de los clientes por Meta: el secreto de la aplicación, con el que se comprueba la firma de cada aviso, y la palabra que Meta repite al dar de alta la dirección `/api/whatsapp`. Sin el secreto, la ruta no existe. |
+| `TWILIO_WEBHOOK_URL` | Opcional. La dirección exacta configurada en Twilio para los WhatsApp entrantes, si no es `<dirección del sitio>/api/whatsapp`: Twilio firma con ella. |
 | `MANTENIMIENTO_CLAVE` | Opcional, 24 caracteres o más. Permite programar la pasada de las cotizaciones con un `POST` a `/api/cotizaciones/mantenimiento`. Sin ella esa ruta no existe. |
 
 Los datos de la empresa (dirección, teléfonos, horario, coordenadas del mapa, nombre y
@@ -1595,7 +1873,12 @@ antes de que sea crítica (24), días que vale un enlace de cotización (30), d�
 seguimiento tras la entrega (7), si el seguimiento exige código (sí) y los minutos que vale
 un código enviado por SMS o WhatsApp (10). La semana de recuperación no está ahí: es una
 promesa de la política de datos. `/admin/integraciones` dice qué canales de códigos están
-configurados.
+configurados. Ahí está también el interruptor de los borradores con IA de la mesa de
+ayuda, apagado por omisión.
+
+Responder por WhatsApp desde un ticket solo necesita `WHATSAPP_PROVEEDOR` y el número con
+su clave (`META_WHATSAPP_TOKEN` y `META_WHATSAPP_PHONE_NUMBER_ID`, o `TWILIO_*` y
+`TWILIO_WHATSAPP_FROM`); la plantilla es solo para los códigos.
 
 ---
 
@@ -1813,14 +2096,18 @@ detecta diciendo cuál, que borrar una del medio también, y que un sello rehech
 clave no cuadra. En `prueba-cripto.mjs`: el tipo de imagen por sus bytes, https hacia
 fuera, y los destinos tras entrar.
 
-El asistente tiene el suyo (`node scripts/prueba-asistente.mjs`, 31 comprobaciones). Sin
+El asistente tiene el suyo (`node scripts/prueba-asistente.mjs`, 42 comprobaciones). Sin
 servidor, contra un corpus: que catorce preguntas del negocio pasan, catorce ajenas y trece
-intentos de inyección se reconocen, y lo dudoso queda para el clasificador; que catorce
+intentos de inyección se reconocen, y lo dudoso queda para el clasificador; que ocho formas
+de pedir ser cliente se reconocen y nueve consultas parecidas —«ya soy cliente», «no puedo
+abrir mi cuenta»— no; que catorce
 respuestas con datos inventados —precios, fechas, existencias, datos técnicos, descuentos,
 créditos, sus instrucciones— se frenan con su motivo y siete con datos de la base pasan;
 que no corta cifras al partir frases, y que la guardia no suelta nada hasta el veredicto.
 En el modo básico: la negativa a lo ajeno y a la inyección, guardadas y marcadas, y que las
-preguntas frecuentes se siguen contestando. Con IA, contra una API falsa: que lo ajeno y la
+preguntas frecuentes se siguen contestando; que a quien pregunta cómo hacerse cliente se le
+contesta y se le invita, con la invitación guardada, y a lo demás no; y, en Chromium, que el
+widget enseña la pregunta y su botón lleva al registro. Con IA, contra una API falsa: que lo ajeno y la
 inyección no llegan ni al clasificador ni al modelo; que lo que solo el clasificador ve se
 frena y lo que el modelo ya había escrito no sale; que una orden escondida en una pregunta
 del negocio también; que un precio, una fecha y un dato técnico inventados no salen —lo
@@ -1828,7 +2115,28 @@ anterior a esa frase sí— y quedan en la bitácora, y lo que dice la ficha sal
 el modelo recibe las reglas y la ficha técnica; que una respuesta de la asistente inventada
 en el navegador no le llega, ni lo rechazado antes; y que pedir una cotización sigue
 creando el ticket con la transcripción de la base, pero un segundo ticket o uno con datos
-fuera de formato no.
+fuera de formato no. Y que la invitación a hacerse cliente se añade una vez a lo que escribe
+el modelo, pero no a un cliente que ya entró ni con las solicitudes de cuenta cerradas.
+
+La mesa de ayuda tiene el suyo (`node scripts/prueba-mesa.mjs`, 69 comprobaciones), con su
+propio servidor en el 3105, un WhatsApp de Meta de mentira en el 3995 y una API de Anthropic
+de mentira en el 3994 que anotan lo que reciben. Sin servidor: que una consulta encuentra su
+predefinida y otra no recibe nada por llenar el hueco; que la respuesta de otro cliente
+pierde su nombre, su empresa, su correo, su teléfono y su caso; que el caso para la IA va sin
+datos y vuelve entero; que se leen los avisos de Meta y de Twilio; que las firmas valen solo
+para su cuerpo y su dirección; que responder por WhatsApp es texto libre en los dos. Sobre
+una base con mensajes de «Mensajes web», que pasan a ser tickets con su fecha, el atendido
+resuelto, sin borrar nada ni repetirse. Con el servidor: el formulario abre un ticket y
+avisa al personal; WhatsApp sin firma no entra, con firma abre un caso, lo repetido no se
+duplica, lo siguiente se suma y el móvil de una cuenta no la vincula; la campana cuenta, sin sesión contesta sin un error que ensucie la consola,
+pregunta sin renovar la sesión y lleva a listas que suman lo mismo; el redactor con sus
+tres pestañas, el envío por WhatsApp, el fallo del proveedor que conserva el texto, la
+ventana de 24 horas con el enlace a `wa.me`, la nota interna, el correo al visitante con la
+respuesta y al cliente sin ella, el estado tras enviar, la nota que el cliente no ve, su
+respuesta que reabre y avisa, la asignación que avisa; las sugerencias y las predefinidas;
+y los borradores con IA, solo activados, sin datos y marcados. Cada protección se comprobó
+quitándola: la firma, el índice de los repetidos, quitar el nombre del otro cliente y las
+marcas de la IA.
 
 Las formas de entrar tienen el suyo (`node scripts/prueba-acceso.mjs`, 40 comprobaciones).
 Del nombre de usuario: que se elige y se guarda en minúsculas; que se entra con él, sin
@@ -1955,6 +2263,22 @@ del receptor; que la política y la administración lo dicen. Y, reiniciando el 
 SMS y WhatsApp pero sin correo, que el formulario no promete mensajes, que la ficha dice qué
 falta y que emitir no crea un enlace que no llegaría a nadie.
 
+La revisión de contenido de Distrisel tiene el suyo (`node scripts/prueba-catalogo.mjs`, 58
+comprobaciones), punto por punto contra el sitio en marcha: el título y la entrada de la
+portada con el texto exacto; las dos tarjetas ilustradas del catálogo de la portada, una por
+sector, con sus productos y su volumen, y que pulsar una lleva a su sección del catálogo; las tres líneas de la tarjeta, con sus volúmenes y sin
+«Destilado», «Residual» ni «Marino»; la cifra de productos leída del catálogo; los dos
+sectores con sus productos en el orden que dio Distrisel, en el catálogo, en la portada y en
+el pie; que las tres hojas de seguridad son PDF de verdad y se sirven sin la política que deja
+en blanco el visor; que cada ficha enseña la suya, o cómo pedir la del Fuel Oil; las fichas de
+Diesel 2, Fuel Oil y Diesel 2 Nacional con cada frase cambiada; que nada de lo que se pidió
+quitar queda en la portada ni en el catálogo; las direcciones viejas; el ministerio nuevo en el
+pie; «Camaronero» en vez de «Transporte pesado» al registrarse; que administración cambia la
+hoja de un producto y el catálogo lo refleja; que un producto sin sector va a «Otros
+productos». Y, en una base temporal sembrada como la versión anterior, que se pone al día sola:
+renombra lo sembrado con el mismo número, conserva lo que editó administración, mantiene el
+pedido apuntando a su producto, cambia el lema y no repite nada al volver a abrirla.
+
 Y sus reglas, sin servidor (`node scripts/prueba-retencion.mjs`, 71 comprobaciones): las
 fechas de validez y de borrado en hora de Guayaquil —incluido el ejemplo de la
 especificación: vencida el 10, se recupera del 11 al 17—, los importes con decimales que en
@@ -1979,13 +2303,25 @@ consentimientos—, y se restauró. Igual con los códigos automáticos: el uso 
 anterior, el vencimiento, la espera, el tope por hora, los cinco intentos, la firma, el
 cifrado en la bandeja, el fallo del proveedor, la cuota por red, la respuesta neutra y la
 renovación única, el número tapado, la caducidad en la bandeja y que sin correo no haya enlace
-automático ni promesa de mensajes.
+automático ni promesa de mensajes. Y la revisión del catálogo: que las hojas de seguridad no lleven la
+política de las páginas, las redirecciones de las direcciones viejas, que la revisión de una
+base vieja no pise lo editado, el grupo «Otros productos», el vocabulario nuevo del asistente
+(biocombustibles, etanol, hojas de seguridad) y, en la demostración, las hojas y las
+direcciones viejas.
 
 La demostración de un solo archivo tiene su propio recorrido —`node demo/prueba.mjs`,
-205 comprobaciones— que además reproduce el envoltorio del anfitrión donde se
+240 comprobaciones— que además reproduce el envoltorio del anfitrión donde se
 publica y verifica el color de fondo en tema claro y oscuro, y que cada cifra del portal
 lleva a una lista que suma lo mismo, que sus 64 campos de texto tienen un solo formato y
-cambian al pasar por encima, y que se entra también con nombre de usuario. Incluye el segundo factor
+cambian al pasar por encima, y que se entra también con nombre de usuario. Comprueba las dos tarjetas de los sectores
+en la portada y que cada una lleva a su sección del catálogo, y que el asistente invita a
+hacerse cliente a un visitante —«Sí» abre el contacto con la solicitud escrita, «Ahora no»
+la retira— pero no a quien ya entró. Y la mesa de ayuda: las tres pestañas, el hilo en
+sus colores, la sugerencia con el nombre de este cliente y sin el del otro, que usarla no
+envía nada, WhatsApp abierto en el teléfono y registrado, la predefinida que cuenta su uso,
+el aviso al cliente, la campana con su cifra que lleva a una lista que suma lo mismo, el
+WhatsApp simulado, el formulario de contacto convertido en ticket y que ninguna
+ilustración de los equipos se sale de su marco. Incluye el segundo factor
 —el QR, el enrolamiento, el código gastado, los de respaldo—, el cambio de contraseña con
 sus cuatro reglas, el plazo con su banda, el restablecimiento desde administración, y la
 caducidad por inactividad, envejeciendo la marca de actividad en lugar de esperar media hora.
@@ -2109,8 +2445,26 @@ tickets a su nombre —se los llevaría por delante— y propone suspenderla en 
   - Probarlo con un móvil de la empresa antes de abrirlo: pedir una cotización con ese
     móvil, emitirla y pedir el código por los dos canales.
   - Mientras no esté, el ejecutivo da el código por teléfono, como ahora.
+- **WhatsApp en la mesa de ayuda**: con el mismo número de WhatsApp Business, dar de alta
+  `https://<su dominio>/api/whatsapp` como dirección de avisos —en Meta, con
+  `META_WHATSAPP_VERIFY_TOKEN` y suscrito a `messages`; en Twilio, como «A message comes
+  in»— y definir el secreto que firma (`META_WHATSAPP_APP_SECRET` o el token de Twilio).
+  Probarlo escribiendo desde un móvil y respondiendo desde el ticket. Escribirle primero a
+  un cliente pasadas las 24 horas necesitaría una plantilla de «utilidad» aprobada, que no
+  está hecha: hasta entonces, «Abrir en WhatsApp» desde el teléfono del ejecutivo.
+- **Los borradores con IA de la mesa de ayuda** están apagados. Antes de activarlos,
+  confirmar con el asesor de protección de datos que la transferencia —el texto del ticket,
+  sin nombres ni datos de contacto, a Anthropic en Estados Unidos— tiene base legal sin el
+  consentimiento expreso que sí pide el asistente. Las respuestas sugeridas a partir de casos
+  anteriores no envían nada fuera y funcionan siempre.
 - Los datos técnicos de los productos son referenciales y deben validarse contra las
   fichas oficiales antes de publicarse.
+- **Del catálogo revisado, confirmar con Distrisel**: los volúmenes mínimos de los
+  siete productos que salen «a convenir»; que el «Diesel Naviero Nacional» de la
+  portada es el Diesel 2 Nacional; que la Gasolina Extra con Etanol lleva la hoja de
+  la Ecopaís; y los textos de los productos nuevos, escritos solo con lo que dicen
+  sus hojas de seguridad. Y **conseguir la hoja de seguridad del Fuel Oil**, que EP
+  PETROECUADOR no publica en línea (ver «Las hojas de seguridad»).
 - **Fotografías de los equipos**: la portada funciona con ilustraciones, pero con
   fotografías gana mucho. Ver «Las fotografías de los equipos». Si se generan con
   una herramienta de imagen, valen para enseñar la plataforma; para el sitio

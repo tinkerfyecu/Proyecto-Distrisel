@@ -11,12 +11,14 @@ export const metadata: Metadata = {
     template: "%s · Distrisel",
   },
   description:
-    "Distrisel S.A. comercializa Diesel 2, Fuel Oil y MDO2 Nacional para el sector industrial y naviero del Ecuador, con asesoría técnica, coordinación logística y soporte en línea.",
+    "Distrisel S.A. distribuye Diesel, biocombustibles y sus mezclas, gasolinas, crudo reducido y Fuel Oil al sector industrial y naviero del Ecuador, con asesoría técnica, coordinación logística y soporte en línea.",
   keywords: [
     "combustible Ecuador",
     "Diesel 2",
+    "Diesel Premium",
     "Fuel Oil",
-    "MDO2",
+    "Gasolina Extra con Etanol",
+    "diesel naviero",
     "comercializadora de combustible",
     "Guayaquil",
     "sector naviero",
@@ -29,7 +31,7 @@ export const metadata: Metadata = {
     siteName: "Distrisel",
     title: "Distrisel — Comercializadora de Combustible del Ecuador",
     description:
-      "Diesel 2, Fuel Oil y MDO2 Nacional para la industria y el mar del Ecuador. Asesoría técnica, coordinación logística y soporte en línea.",
+      "Combustible para el sector industrial y naviero nacional del Ecuador. Asesoría técnica, coordinación logística y soporte en línea.",
   },
   twitter: {
     // La imagen la pone sola la convención de archivo (`opengraph-image.jpg`),
@@ -38,7 +40,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Distrisel — Comercializadora de Combustible del Ecuador",
     description:
-      "Diesel 2, Fuel Oil y MDO2 Nacional para la industria y el mar del Ecuador.",
+      "Combustible para el sector industrial y naviero nacional del Ecuador.",
   },
   robots: { index: true, follow: true },
 };

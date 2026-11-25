@@ -370,7 +370,7 @@ export function IlustracionPlanta({
   );
 }
 
-/** Embarcación de bandera nacional: el destino del MDO2. */
+/** Embarcación de bandera nacional: el destino del sector naviero. */
 export function IlustracionBuque({
   className = "",
   style,
@@ -507,11 +507,14 @@ export function IlustracionCampo({
 
 export function IlustracionProducto({
   slug,
+  sector,
   escena,
   className = "",
   style,
 }: {
   slug: string;
+  /** Todo el sector naviero se abastece a costado de buque: lleva el barco. */
+  sector?: string | null;
   /** Escena propia, cuando la del producto no retrata al sector. */
   escena?: "campo";
   className?: string;
@@ -520,7 +523,7 @@ export function IlustracionProducto({
 }) {
   if (escena === "campo") return <IlustracionCampo className={className} style={style} />;
   if (slug === "fuel-oil") return <IlustracionPlanta className={className} style={style} />;
-  if (slug === "mdo2-nacional") return <IlustracionBuque className={className} style={style} />;
+  if (sector === "naviero") return <IlustracionBuque className={className} style={style} />;
   return <IlustracionAutotanque className={className} style={style} />;
 }
 
@@ -534,7 +537,6 @@ const SECTOR_PATHS: Record<string, string> = {
   // Tractor de perfil: rueda grande atrás, pequeña adelante.
   agricola: "M3 17h3m0 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0Zm12 1a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm-6-4V7h4l2 5h3M6 14V9h3",
   electrica: "M13 2 4 14h7l-1 8 9-12h-7l1-8Z",
-  transporte: "M3 8h11v8H3V8Zm11 3h4l3 3v2h-7v-5ZM7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm10 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z",
   caldera: "M7 21h10M8 21V4h8v17M8 8h8M12 11c1.2 1.7 2 2.8 2 4a2 2 0 1 1-4 0c0-1.2.8-2.3 2-4Z",
   pesquero: "M4 18h16l-2 3H6l-2-3Zm3-3V7l4-3 3 5M14 9l5-3M19 6l1 3M11 4v11",
 };

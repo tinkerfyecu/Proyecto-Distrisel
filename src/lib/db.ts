@@ -1,5 +1,6 @@
 import Database from "better-sqlite3";
 import { sellarEntrada } from "./sello-bitacora.ts";
+import { PRODUCTOS_ANTERIORES, PRODUCTOS_INICIALES } from "./catalogo-inicial.ts";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -612,6 +613,20 @@ CREATE TABLE IF NOT EXISTS pedido_eventos (
 );
 CREATE INDEX IF NOT EXISTS idx_pedido_eventos ON pedido_eventos(pedido_id);
 
+-- -------------------------------------------------- respuestas predefinidas --
+-- Textos que el equipo reutiliza en los tickets. Los huecos {nombre}, {empresa},
+-- {codigo} y {ejecutivo} se rellenan al usarlos. usos cuenta cuantas veces se
+-- eligieron, para ordenar la lista por lo que de verdad sirve.
+CREATE TABLE IF NOT EXISTS respuestas_predefinidas (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  titulo      TEXT    NOT NULL,
+  cuerpo      TEXT    NOT NULL,
+  creada_por  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  usos        INTEGER NOT NULL DEFAULT 0,
+  creada      TEXT    NOT NULL DEFAULT (datetime('now')),
+  actualizada TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
 -- --------------------------------------------------------- notificaciones --
 CREATE TABLE IF NOT EXISTS notificaciones (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -715,6 +730,23 @@ const COLUMNAS_AÑADIDAS: { tabla: string; columna: string; definicion: string }
   // diez minutos no se reintenta después: `caduca_el` lo dice.
   { tabla: "correos_salientes", columna: "canal", definicion: "TEXT NOT NULL DEFAULT 'correo'" },
   { tabla: "correos_salientes", columna: "caduca_el", definicion: "TEXT" },
+  // Distrisel vende por sectores (industrial y naviero) y cada producto enseña
+  // la hoja de seguridad de EP PETROECUADOR que le corresponde.
+  { tabla: "products", columna: "sector", definicion: "TEXT" },
+  { tabla: "products", columna: "hoja_seguridad", definicion: "TEXT" },
+  // La mesa de ayuda reúne todos los canales: el portal, el formulario de
+  // contacto, el asistente y WhatsApp (src/lib/mesa/canales.ts). El canal va
+  // aparte del origen porque el origen es un CHECK que SQLite no deja ampliar.
+  { tabla: "tickets", columna: "canal", definicion: "TEXT" },
+  { tabla: "tickets", columna: "guest_phone", definicion: "TEXT" },
+  { tabla: "tickets", columna: "guest_company", definicion: "TEXT" },
+  // Por dónde viajó cada mensaje («portal», «correo», «whatsapp»,
+  // «whatsapp_manual») y, si vino de un proveedor o salió por él, su número
+  // allí: un aviso repetido no se registra dos veces.
+  { tabla: "ticket_messages", columna: "via", definicion: "TEXT" },
+  { tabla: "ticket_messages", columna: "externo_id", definicion: "TEXT" },
+  // Un mensaje del formulario de contacto pasa a ser un ticket; esto dice cuál.
+  { tabla: "contact_messages", columna: "ticket_id", definicion: "INTEGER" },
 ];
 
 function migrate(db: Database.Database): void {
@@ -723,7 +755,13 @@ function migrate(db: Database.Database): void {
       .prepare(`PRAGMA table_info(${tabla})`)
       .all() as { name: string }[];
     if (existentes.length && !existentes.some((c) => c.name === columna)) {
-      db.exec(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${definicion}`);
+      try {
+        db.exec(`ALTER TABLE ${tabla} ADD COLUMN ${columna} ${definicion}`);
+      } catch (e) {
+        // La compilación abre la base desde varios procesos a la vez: otro pudo
+        // añadir la columna entre la consulta y aquí. Eso no es un error.
+        if (!String(e).includes("duplicate column name")) throw e;
+      }
     }
   }
   // Aquí y no en el esquema: en una base anterior la columna aún no existe
@@ -757,6 +795,136 @@ function migrate(db: Database.Database): void {
         THEN COALESCE(precio_aprobado_por, 'anterior a las etapas') ELSE precio_aprobado_por END,
       entregado_el = CASE WHEN status = 'entregado' THEN COALESCE(entregado_el, updated_at) ELSE entregado_el END
     WHERE etapa IS NULL`);
+  revisarCatalogo(db);
+  // Un mensaje de proveedor, una fila: el índice lo asegura aunque el aviso
+  // llegue dos veces a la vez.
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_tmsg_externo ON ticket_messages(externo_id) WHERE externo_id IS NOT NULL",
+  );
+  db.exec("CREATE INDEX IF NOT EXISTS idx_tickets_telefono ON tickets(guest_phone)");
+  contactoATickets(db);
+}
+
+/**
+ * Los mensajes del formulario de contacto eran una bandeja aparte —«Mensajes
+ * web»— que hacía lo mismo que los tickets sin sus herramientas: sin
+ * responsable, sin hilo, sin respuesta desde la plataforma. Ahora el formulario
+ * abre un ticket, y los mensajes que ya estaban se convierten aquí, cada uno en
+ * el suyo, con su fecha. Uno ya atendido entra resuelto.
+ *
+ * No se borra nada: la fila original se queda y apunta a su ticket, de modo que
+ * esto corre en cada arranque sin repetir ninguno.
+ */
+function contactoATickets(db: Database.Database): void {
+  if (!db.prepare("SELECT 1 FROM contact_messages WHERE ticket_id IS NULL LIMIT 1").get()) return;
+  type Mensaje = {
+    id: number;
+    name: string;
+    email: string;
+    phone: string | null;
+    company: string | null;
+    message: string;
+    handled: number;
+    created_at: string;
+  };
+  // Transacción inmediata y releyendo dentro: la compilación y el servidor
+  // pueden abrir la base a la vez, y dos procesos que leyeran la misma lista
+  // antes de escribir convertirían cada mensaje dos veces.
+  db.transaction(() => {
+    const pendientes = db
+      .prepare("SELECT * FROM contact_messages WHERE ticket_id IS NULL ORDER BY id")
+      .all() as Mensaje[];
+    for (const m of pendientes) {
+      const asunto = m.message.replace(/\s+/g, " ").trim();
+      const ticketId = Number(
+        db
+          .prepare(
+            `INSERT INTO tickets
+               (code, guest_name, guest_email, guest_phone, guest_company, subject, category,
+                priority, status, source, canal, created_at, updated_at, closed_at)
+             VALUES (?, ?, ?, ?, ?, ?, 'General', 'media', ?, 'web', 'contacto', ?, ?, ?)`,
+          )
+          .run(
+            nextCode("TK", "tickets", db),
+            m.name,
+            m.email,
+            m.phone,
+            m.company,
+            asunto.length > 80 ? `${asunto.slice(0, 77)}…` : asunto,
+            m.handled ? "resuelto" : "abierto",
+            m.created_at,
+            m.created_at,
+            m.handled ? m.created_at : null,
+          ).lastInsertRowid,
+      );
+      db.prepare(
+        `INSERT INTO ticket_messages (ticket_id, author_name, author_role, body, via, created_at)
+         VALUES (?, ?, 'visitor', ?, 'web', ?)`,
+      ).run(ticketId, m.name, m.message, m.created_at);
+      db.prepare("UPDATE contact_messages SET ticket_id = ? WHERE id = ?").run(ticketId, m.id);
+    }
+  }).immediate();
+}
+
+/**
+ * Pone al día, una vez, el catálogo de una base creada antes de la revisión de
+ * contenido de Distrisel (src/lib/catalogo-inicial.ts). Sin esto, una base que
+ * sobrevive a los despliegues seguiría con «Fuel Oil No. 4» y «MDO2 Nacional»,
+ * y sus productos, sin sector, no saldrían en ninguno de los dos del catálogo.
+ *
+ * Solo toca lo que nadie tocó: un producto de antes se reescribe si conserva el
+ * nombre con que se sembró; si administración ya lo cambió, se respeta. Los
+ * productos nuevos se añaden si su dirección no existe. Los pedidos y las
+ * cotizaciones apuntan al producto por su número, que no cambia, así que el
+ * historial sigue en su sitio aunque cambien el nombre y la dirección.
+ *
+ * Una base vacía no se marca: la siembra pondrá el catálogo nuevo después.
+ */
+function revisarCatalogo(db: Database.Database): void {
+  const hecho = db.prepare("SELECT value FROM settings WHERE key = 'catalogo_revision'").get();
+  if (hecho) return;
+  const hay = (db.prepare("SELECT COUNT(*) AS n FROM products").get() as { n: number }).n;
+  if (!hay) return;
+  const existe = db.prepare("SELECT id FROM products WHERE slug = ?");
+  const comoJson = (p: (typeof PRODUCTOS_INICIALES)[number]) => ({
+    ...p,
+    specs: JSON.stringify(p.specs),
+    sectors: JSON.stringify(p.sectors),
+  });
+  db.transaction(() => {
+    for (const anterior of PRODUCTOS_ANTERIORES) {
+      const fila = db
+        .prepare("SELECT id FROM products WHERE slug = ? AND name = ?")
+        .get(anterior.slug, anterior.name) as { id: number } | undefined;
+      const nuevo = PRODUCTOS_INICIALES.find((p) => p.slug === anterior.nuevo);
+      if (!fila || !nuevo) continue;
+      // Si alguien ya creó a mano un producto con la dirección nueva, no se pisa.
+      if (anterior.slug !== anterior.nuevo && existe.get(anterior.nuevo)) continue;
+      db.prepare(
+        `UPDATE products SET slug = @slug, name = @name, tagline = @tagline, category = @category,
+                summary = @summary, characteristics = @characteristics, uses = @uses,
+                specs = @specs, sectors = @sectors, min_order = @min_order, accent = @accent,
+                sort_order = @sort_order, sector = @sector, hoja_seguridad = @hoja_seguridad
+          WHERE id = @id`,
+      ).run({ ...comoJson(nuevo), id: fila.id });
+    }
+    for (const p of PRODUCTOS_INICIALES) {
+      if (existe.get(p.slug)) continue;
+      db.prepare(
+        `INSERT INTO products (slug, name, tagline, category, summary, characteristics, uses, specs,
+                               sectors, unit, price_ref, min_order, accent, active, sort_order,
+                               sector, hoja_seguridad)
+         VALUES (@slug, @name, @tagline, @category, @summary, @characteristics, @uses, @specs,
+                 @sectors, @unit, NULL, @min_order, @accent, 1, @sort_order, @sector, @hoja_seguridad)`,
+      ).run(comoJson(p));
+    }
+    // El lema de la empresa, que leen los buscadores, cambió con la revisión;
+    // solo si sigue siendo el que se sembró.
+    db.prepare(
+      "UPDATE settings SET value = ? WHERE key = 'tagline' AND value = 'Combustible para la industria y el mar del Ecuador'",
+    ).run("Combustible para el sector industrial y naviero nacional del Ecuador");
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('catalogo_revision', '2026-11')").run();
+  })();
 }
 
 /**
@@ -849,9 +1017,15 @@ export function audit(entry: {
  * año, que nunca baja, y se toma el mayor entre él y el código más alto que ya
  * exista (por si alguien insertó códigos a mano, como la siembra).
  */
-export function nextCode(prefix: string, table: "tickets" | "orders" | "cotizaciones"): string {
+export function nextCode(
+  prefix: string,
+  table: "tickets" | "orders" | "cotizaciones",
+  // La migración corre antes de que exista `db`, con su propia conexión.
+  conexion: Database.Database = db,
+): string {
   const year = new Date().getFullYear();
   const base = `${prefix}-${year}-`;
+  const db = conexion;
   return db.transaction(() => {
     const existente = db
       .prepare(

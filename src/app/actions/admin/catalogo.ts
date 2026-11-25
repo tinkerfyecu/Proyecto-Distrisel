@@ -5,6 +5,7 @@ import { z } from "zod";
 import { audit, db } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import type { AdminState } from "./estado";
+import { HOJAS_SEGURIDAD } from "@/lib/hojas-seguridad";
 
 /* --------------------------------------------------------- productos ----- */
 
@@ -30,6 +31,13 @@ const productSchema = z.object({
   accent: z.enum(["brand", "accent"]).optional(),
   sortOrder: z.coerce.number().int().min(0).optional(),
   active: z.coerce.boolean().optional(),
+  // El catálogo se ordena por sector: sin él, el producto acabaría en «Otros
+  // productos», así que se pide siempre. La hoja puede faltar (el Fuel Oil).
+  sector: z.enum(["industrial", "naviero"], { message: "Elija el sector." }),
+  hojaSeguridad: z
+    .string()
+    .refine((v) => v === "" || HOJAS_SEGURIDAD.some((h) => h.clave === v), "Esa hoja de seguridad no existe.")
+    .optional(),
 });
 
 export async function saveProductAction(
@@ -53,6 +61,8 @@ export async function saveProductAction(
     accent: formData.get("accent") || undefined,
     sortOrder: formData.get("sortOrder") || undefined,
     active: formData.get("active") === "on",
+    sector: formData.get("sector"),
+    hojaSeguridad: formData.get("hojaSeguridad") ?? "",
   });
 
   if (!parsed.success) {
@@ -86,7 +96,8 @@ export async function saveProductAction(
         `UPDATE products
             SET slug = ?, name = ?, tagline = ?, category = ?, summary = ?,
                 characteristics = ?, uses = ?, sectors = ?, unit = ?,
-                min_order = ?, accent = ?, sort_order = ?, active = ?
+                min_order = ?, accent = ?, sort_order = ?, active = ?,
+                sector = ?, hoja_seguridad = ?
           WHERE id = ?`,
       ).run(
         d.slug,
@@ -102,14 +113,17 @@ export async function saveProductAction(
         d.accent ?? "brand",
         d.sortOrder ?? 0,
         d.active ? 1 : 0,
+        d.sector,
+        d.hojaSeguridad || null,
         d.productId,
       );
     } else {
       db.prepare(
         `INSERT INTO products
            (slug, name, tagline, category, summary, characteristics, uses,
-            sectors, unit, min_order, accent, sort_order, active, specs)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]')`,
+            sectors, unit, min_order, accent, sort_order, active, specs,
+            sector, hoja_seguridad)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?)`,
       ).run(
         d.slug,
         d.name,
@@ -124,6 +138,8 @@ export async function saveProductAction(
         d.accent ?? "brand",
         d.sortOrder ?? 0,
         d.active ? 1 : 0,
+        d.sector,
+        d.hojaSeguridad || null,
       );
     }
   } catch (error) {

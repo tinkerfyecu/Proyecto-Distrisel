@@ -137,6 +137,9 @@ console.log("Base lista para publicar.\n");
 console.log("  Se conserva");
 console.log(`    productos ............ ${quedan("products")}`);
 console.log(`    preguntas frecuentes . ${quedan("faqs")}`);
+// Las respuestas predefinidas de la mesa de ayuda son textos de trabajo, no
+// datos de nadie: se quedan, como las preguntas frecuentes.
+console.log(`    respuestas predefinidas ${quedan("respuestas_predefinidas")}`);
 console.log(`    fotos de equipos ..... ${quedan("equipment_photos")}`);
 console.log(`    ajustes .............. ${quedan("settings")}`);
 console.log("\n  Se retiró");

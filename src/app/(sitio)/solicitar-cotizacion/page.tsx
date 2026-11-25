@@ -12,7 +12,7 @@ import { correoConfigurado } from "@/lib/avisos/correo";
 export const metadata: Metadata = {
   title: "Solicitar cotización",
   description:
-    "Pida una cotización de Diesel 2, Fuel Oil o MDO sin registrarse. Un ejecutivo de Distrisel le prepara la oferta.",
+    "Pida una cotización de combustible para el sector industrial o naviero sin registrarse. Un ejecutivo de Distrisel le prepara la oferta.",
   alternates: { canonical: "/solicitar-cotizacion" },
 };
 

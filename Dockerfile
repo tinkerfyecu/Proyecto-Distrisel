@@ -57,6 +57,8 @@ COPY --from=build /app/.next ./.next
 COPY --from=build /app/next.config.ts ./next.config.ts
 COPY --from=build /app/src ./src
 COPY --from=build /app/scripts ./scripts
+# Las hojas de seguridad de los productos (PDF): Next las sirve desde aquí.
+COPY --from=build /app/public ./public
 COPY docker-entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod +x /usr/local/bin/entrypoint
 

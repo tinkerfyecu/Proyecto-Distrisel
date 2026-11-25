@@ -76,10 +76,10 @@ const cotDe = (code) => uno("SELECT * FROM cotizaciones WHERE code = ?", code);
 console.log("\nA. Un visitante pide precio sin registrarse");
 
 const v = await pestaña();
-await v.goto(BASE + "/productos/diesel-2");
-ok(await v.locator('a[href^="/solicitar-cotizacion?producto=diesel-2"]').count() > 0,
+await v.goto(BASE + "/productos/diesel-2-industrial");
+ok(await v.locator('a[href="/solicitar-cotizacion?producto=diesel-2-industrial"]').count() > 0,
    "la ficha del producto lleva a pedir cotización sin cuenta, con el producto elegido");
-await v.goto(BASE + "/solicitar-cotizacion?producto=diesel-2");
+await v.goto(BASE + "/solicitar-cotizacion?producto=diesel-2-industrial");
 ok(await v.locator("form[data-solicitud-publica]").count() === 1, "el formulario está a la vista de cualquiera");
 
 const antes = uno("SELECT COUNT(*) AS n FROM cotizaciones").n;
@@ -94,7 +94,7 @@ await v.click('form[data-solicitud-publica] button[type="submit"]');
 await v.waitForTimeout(1500);
 ok(uno("SELECT COUNT(*) AS n FROM cotizaciones").n === antes, "el campo trampa no deja nada en la base");
 
-await v.goto(BASE + "/solicitar-cotizacion?producto=diesel-2");
+await v.goto(BASE + "/solicitar-cotizacion?producto=diesel-2-industrial");
 await v.fill("#nombre", "Lucía Andrade");
 await v.fill("#correo", "lucia@astillero.example");
 await v.fill("#telefono", "+593 99 555 1234");

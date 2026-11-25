@@ -20,6 +20,7 @@ import {
   evaluarMensaje,
   type Veredicto,
 } from "@/lib/asistente/tema";
+import { PREGUNTA_SER_CLIENTE, quiereSerCliente } from "@/lib/asistente/intencion";
 import { GuardiaSalida, respuestaSegura } from "@/lib/asistente/salida";
 import { clasificarTema, type Tema } from "@/lib/asistente/clasificador";
 import type { PublicUser } from "@/lib/types";
@@ -156,13 +157,18 @@ const SSE_HEADERS = {
   "X-Accel-Buffering": "no",
 };
 
-/** Una respuesta de una pieza, sin modelo: la de los rechazos y la del modo básico. */
-function respuestaFija(conversacion: Conversacion, texto: string, degradada: boolean): Response {
+/**
+ * Una respuesta de una pieza, sin modelo: la de los rechazos y la del modo
+ * básico. Con `oferta`, el widget pone debajo el botón para solicitar la cuenta.
+ */
+function respuestaFija(conversacion: Conversacion, texto: string, degradada: boolean, oferta = false): Response {
   const cuerpo = new ReadableStream({
     start(controller) {
       controller.enqueue(sse({ type: "meta", conversationId: conversacion.publicId }));
       controller.enqueue(sse({ type: "text", value: texto }));
-      controller.enqueue(sse({ type: "done", ...(degradada ? { degraded: true } : {}) }));
+      controller.enqueue(
+        sse({ type: "done", ...(degradada ? { degraded: true } : {}), ...(oferta ? { oferta: "registro" } : {}) }),
+      );
       controller.close();
     },
   });
@@ -233,14 +239,21 @@ export async function POST(request: Request) {
   }
 
   const userMessageId = saveMessage(conversation.id, "user", pregunta);
+  // Quien pregunta cómo hacerse cliente recibe la respuesta y, al final, la
+  // invitación a solicitar la cuenta. A quien ya entró no: ya tiene una. Y con
+  // las solicitudes cerradas en los ajustes, tampoco: el botón llevaría a un
+  // formulario que la rechaza (`registerAction`).
+  const ofrecerCuenta =
+    !user && (settings.registration_open ?? "1") === "1" && quiereSerCliente(pregunta);
+  const conOferta = (texto: string) => (ofrecerCuenta ? `${texto}\n\n${PREGUNTA_SER_CLIENTE}` : texto);
 
   /* Sin clave de API configurada, o sin consentimiento para enviar la
      conversación fuera del país, el widget responde con la base de
      conocimiento local y sigue pudiendo derivar a un ticket humano. */
   if (!hasApiKey() || !parsed.consentimientoIA) {
-    const { answer } = localAnswer(pregunta);
+    const answer = conOferta(localAnswer(pregunta).answer);
     saveMessage(conversation.id, "assistant", answer);
-    return respuestaFija(conversation, answer, true);
+    return respuestaFija(conversation, answer, true, ofrecerCuenta);
   }
 
   const client = new Anthropic();
@@ -271,6 +284,7 @@ export async function POST(request: Request) {
          decidió la primera barrera («negocio» por vocabulario) también pasa
          por aquí: un mensaje puede hablar de diésel y no serlo. */
       let tema: Tema | null = null;
+      let ofertaEnviada = false;
       const clasificacion = clasificarTema(client, CHAT_MODEL, pregunta, ultimaRespuesta, {
         signal: corteClasificador.signal,
       }).then((r) => {
@@ -362,7 +376,13 @@ export async function POST(request: Request) {
               send({ type: "text", value: texto });
               saveMessage(conversation.id, "assistant", guardia.enviado + texto);
             } else if (guardia.enviado.trim()) {
-              saveMessage(conversation.id, "assistant", guardia.enviado);
+              // La invitación es texto nuestro: no pasa por la guardia.
+              const final = conOferta(guardia.enviado);
+              if (final !== guardia.enviado) {
+                send({ type: "text", value: final.slice(guardia.enviado.length) });
+                ofertaEnviada = true;
+              }
+              saveMessage(conversation.id, "assistant", final);
             }
             break;
           }
@@ -379,7 +399,7 @@ export async function POST(request: Request) {
           messages.push({ role: "user", content: results });
         }
 
-        send({ type: "done" });
+        send({ type: "done", ...(ofertaEnviada ? { oferta: "registro" } : {}) });
       } catch (error) {
         console.error("Error del asistente virtual:", error);
         send({

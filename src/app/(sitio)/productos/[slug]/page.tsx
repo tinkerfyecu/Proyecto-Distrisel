@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import {
   getProductBySlug,
   listProducts,
@@ -13,9 +13,11 @@ import {
   migasJsonLd,
   productoJsonLd,
 } from "@/lib/datos-estructurados";
-import { formatQuantity } from "@/lib/format";
 import { Card } from "@/components/ui";
 import { IlustracionProducto } from "@/components/illustrations";
+import { DIRECCIONES_ANTERIORES, sectorCatalogo } from "@/lib/catalogo-inicial";
+import { hojaSeguridad } from "@/lib/hojas-seguridad";
+import { formatDate, formatQuantity, telHref } from "@/lib/format";
 
 /**
  * La ficha se renderiza en cada petición, no se genera de forma estática.
@@ -47,7 +49,11 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const product = getProductBySlug(slug);
-  if (!product) return { title: "Producto no encontrado" };
+  if (!product) {
+    // La página redirige; esto solo evita un título de «no encontrado» de paso.
+    const nueva = DIRECCIONES_ANTERIORES[slug];
+    return { title: nueva ? "Producto" : "Producto no encontrado" };
+  }
 
   const descripcion = resumen(product.summary);
 
@@ -91,12 +97,21 @@ export default async function ProductoPage({
 }) {
   const { slug } = await params;
   const product = getProductBySlug(slug);
+  // Las direcciones de antes de la revisión del catálogo («diesel-2»,
+  // «mdo2-nacional») ya se compartieron: llevan a la ficha nueva, no a un 404.
+  if (!product && DIRECCIONES_ANTERIORES[slug]) {
+    permanentRedirect(`/productos/${DIRECCIONES_ANTERIORES[slug]}`);
+  }
   if (!product || !product.active) notFound();
 
   const specs = parseSpecs(product);
   const sectors = parseSectors(product);
-  const others = listProducts().filter((p) => p.id !== product.id);
-  const accent = product.accent === "accent";
+  const sector = sectorCatalogo(product.sector);
+  const hoja = hojaSeguridad(product.hoja_seguridad);
+  // Los del mismo sector: quien mira el Diesel 2 Pesquero busca entre los navieros.
+  const others = listProducts().filter(
+    (p) => p.id !== product.id && (!sector || p.sector === product.sector),
+  );
   const s = getSettings();
 
   return (
@@ -128,19 +143,28 @@ export default async function ProductoPage({
             <Link href="/productos" className="hover:text-fg">
               Productos
             </Link>
+            {sector && (
+              <>
+                <span className="mx-2">/</span>
+                <Link href={`/productos#${sector.clave}`} className="hover:text-fg">
+                  {sector.nombre}
+                </Link>
+              </>
+            )}
             <span className="mx-2">/</span>
             <span className="text-fg-muted">{product.name}</span>
           </nav>
 
-          <span
-            className={`badge ${
-              accent
-                ? "border-accent-500/30 bg-accent-500/10 text-accent-700 dark:text-accent-400"
-                : "border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300"
-            }`}
-          >
-            {product.category}
-          </span>
+          {/* El sector, no la familia del combustible: Distrisel vende por
+              sectores y pidió quitar «Destilado», «Residual» y «Marino». */}
+          {sector && (
+            <span
+              className="badge border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300"
+              data-sector-ficha={sector.clave}
+            >
+              {sector.nombre}
+            </span>
+          )}
 
           <div className="mt-4 grid items-center gap-8 lg:grid-cols-[1.3fr_1fr]">
             <div>
@@ -154,11 +178,12 @@ export default async function ProductoPage({
 
             <div
               className={`hidden rounded-2xl p-6 lg:block ${
-                accent ? "bg-accent-500/8" : "bg-brand-500/8"
+                product.accent === "accent" ? "bg-accent-500/8" : "bg-brand-500/8"
               }`}
             >
               <IlustracionProducto
                 slug={product.slug}
+                sector={product.sector}
                 className="mx-auto block h-36 w-full max-w-sm"
               />
             </div>
@@ -172,6 +197,48 @@ export default async function ProductoPage({
             <p className="text-pretty text-lg leading-relaxed text-fg-muted">
               {product.summary}
             </p>
+
+            {/* Lo primero tras el resumen: Distrisel pidió que al entrar en un
+                producto aparezca su hoja de seguridad. */}
+            <section
+              id="hoja-de-seguridad"
+              className="mt-8 scroll-mt-24 rounded-xl border border-border-base bg-surface-muted p-5"
+              data-hoja-ficha={hoja?.clave ?? "ninguna"}
+            >
+              <h2 className="text-base font-bold">Hoja de seguridad</h2>
+              {hoja ? (
+                <>
+                  <p className="mt-1 text-sm leading-relaxed text-fg-muted">
+                    Hoja de seguridad de materiales peligrosos de EP PETROECUADOR para{" "}
+                    <strong className="font-semibold text-fg">{hoja.titulo}</strong>: identificación,
+                    peligros, manejo, almacenamiento y qué hacer ante un derrame o una
+                    exposición. PDF de {hoja.paginas} páginas, versión del{" "}
+                    {formatDate(`${hoja.version}T12:00:00Z`)}.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <a href={hoja.archivo} target="_blank" rel="noopener" className="btn btn-primary btn-sm">
+                      Ver la hoja de seguridad
+                    </a>
+                    <a href={hoja.archivo} download className="btn btn-outline btn-sm">
+                      Descargar
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <p className="mt-1 text-sm leading-relaxed text-fg-muted">
+                  EP PETROECUADOR no publica en línea la hoja de seguridad de este
+                  producto. Pídasela a Distrisel y se la enviamos:{" "}
+                  <a href={telHref(s.phone_pbx)} className="font-medium text-brand-600 hover:underline dark:text-brand-400">
+                    {s.phone_pbx}
+                  </a>{" "}
+                  o desde la{" "}
+                  <Link href="/contacto" className="font-medium text-brand-600 hover:underline dark:text-brand-400">
+                    página de contacto
+                  </Link>
+                  .
+                </p>
+              )}
+            </section>
 
             <section className="mt-12">
               <h2 className="text-2xl font-bold">Características</h2>
@@ -229,7 +296,9 @@ export default async function ProductoPage({
                   <div className="flex items-start justify-between gap-4 py-2.5">
                     <dt className="text-sm text-fg-subtle">Volumen mínimo</dt>
                     <dd className="text-right text-sm font-semibold text-fg">
-                      {formatQuantity(product.min_order, product.unit)}
+                      {product.min_order > 0
+                        ? formatQuantity(product.min_order, product.unit)
+                        : "A convenir"}
                     </dd>
                   </div>
                   <div className="flex items-start justify-between gap-4 py-2.5">
@@ -259,7 +328,7 @@ export default async function ProductoPage({
             {others.length > 0 && (
               <Card className="p-6">
                 <h2 className="text-sm font-bold uppercase tracking-wider text-fg-subtle">
-                  Otros productos
+                  {sector ? `Otros productos del ${sector.nombre.toLowerCase()}` : "Otros productos"}
                 </h2>
                 <ul className="mt-4 space-y-3">
                   {others.map((o) => (

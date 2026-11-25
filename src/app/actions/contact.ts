@@ -1,7 +1,7 @@
 "use server";
 
 import { z } from "zod";
-import { audit, db } from "@/lib/db";
+import { crearTicketContacto } from "@/lib/tickets";
 import { registrarConsentimiento } from "@/lib/data";
 import { cuotaPorRed, direccionCliente } from "@/lib/intentos";
 
@@ -60,25 +60,18 @@ export async function contactAction(
   const data = parsed.data;
 
   try {
-    db.prepare(
-      `INSERT INTO contact_messages (name, email, phone, company, message)
-       VALUES (?, ?, ?, ?, ?)`,
-    ).run(
-      data.name,
-      data.email,
-      data.phone || null,
-      data.company || null,
-      data.message,
-    );
+    // Un mensaje de la web es un ticket más, en la misma cola que los demás
+    // canales: antes iba a una bandeja aparte que nadie respondía desde aquí.
+    crearTicketContacto({
+      nombre: data.name,
+      correo: data.email,
+      telefono: data.phone || null,
+      empresa: data.company || null,
+      mensaje: data.message,
+    });
 
     registrarConsentimiento({ correo: data.email, finalidad: "contacto", otorgado: true });
 
-    audit({
-      actorName: data.name,
-      action: "contact.received",
-      entity: "contact_message",
-      detail: `${data.email}${data.company ? ` — ${data.company}` : ""}`,
-    });
 
     return { ok: true };
   } catch (error) {

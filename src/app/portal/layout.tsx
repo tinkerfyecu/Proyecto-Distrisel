@@ -47,13 +47,21 @@ export default async function PortalLayout({
       icon: "pedidos",
       badge: stats.ordersToQuote,
     },
+    { href: "/portal/respuestas", label: "Respuestas", icon: "ayuda" },
     { href: "/portal/notificaciones", label: "Avisos", icon: "mensajes", badge: sinLeer(user.id) },
     { href: "/portal/clientes", label: "Clientes", icon: "usuarios" },
     { href: "/portal/seguridad", label: "Seguridad", icon: "seguridad" },
   ];
 
   return (
-    <DashboardShell user={user} areaLabel="Portal interno" nav={nav} inactividadSegundos={INACTIVIDAD_SEGUNDOS} avisoSegundoFactor={aviso}>
+    <DashboardShell
+      user={user}
+      areaLabel="Portal interno"
+      nav={nav}
+      inactividadSegundos={INACTIVIDAD_SEGUNDOS}
+      avisoSegundoFactor={aviso}
+      campana={{ sinLeer: sinLeer(user.id), todos: "/portal/notificaciones" }}
+    >
       {children}
     </DashboardShell>
   );

@@ -2,12 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSettings } from "@/lib/db";
 import { etiquetaJsonLd, organizacionJsonLd } from "@/lib/datos-estructurados";
-import { listProducts, parseSectors, listarFotosEquipos } from "@/lib/data";
+import { listProducts, listarFotosEquipos } from "@/lib/data";
 import { formatQuantity, telHref } from "@/lib/format";
 import { SectionHeading } from "@/components/ui";
 import { LlegadaAlEntrar } from "@/components/escena-llegada";
 import { EQUIPOS } from "@/lib/equipos";
 import { IconoSector, IlustracionProducto } from "@/components/illustrations";
+import {
+  DESTACADOS_PORTADA,
+  SECTORES_CATALOGO,
+  volumenMinimoTexto,
+} from "@/lib/catalogo-inicial";
 
 /** El título y la descripción los pone la raíz; aquí solo la dirección canónica. */
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -15,7 +20,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 const SERVICIOS = [
   {
     title: "Venta de combustible",
-    text: "Diesel 2, Fuel Oil No. 4 y MDO2 Nacional, cotizados por volumen y modalidad de entrega, con despacho a planta o a costado de buque.",
+    text: "Combustibles para el sector industrial y naviero, cotizados por volumen y modalidad de entrega, con despacho a planta o a costado de buque.",
     icon: (
       <path d="M12 3c3.5 4.2 6 7.6 6 10.5a6 6 0 0 1-12 0C6 10.6 8.5 7.2 12 3Zm0 14a3.5 3.5 0 0 1-3.5-3.5" />
     ),
@@ -61,6 +66,12 @@ const SERVICIOS = [
 export default function HomePage() {
   const s = getSettings();
   const products = listProducts();
+  // Si administración retira uno de los tres, su línea desaparece en vez de
+  // enlazar a una ficha que ya no existe.
+  const destacados = DESTACADOS_PORTADA.flatMap(({ etiqueta, slug }) => {
+    const p = products.find((x) => x.slug === slug);
+    return p ? [{ etiqueta, p }] : [];
+  });
   // Qué equipos tienen fotografía, y de cuándo: se consulta en cada visita, de
   // modo que cambiarla desde administración se ve sin recompilar.
   const fotos = listarFotosEquipos();
@@ -100,16 +111,17 @@ export default function HomePage() {
               className="animate-fade-up mt-6 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-6xl"
               style={{ animationDelay: "60ms" }}
             >
-              Combustible para la industria y el mar del Ecuador
+              Combustible para el sector industrial y naviero nacional del Ecuador
             </h1>
 
             <p
               className="animate-fade-up mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-fg-muted"
               style={{ animationDelay: "120ms" }}
             >
-              Distribuimos Diesel 2, Fuel Oil y MDO2 Nacional al sector
-              industrial y naviero, con asesoría técnica, coordinación logística
-              y acompañamiento en los trámites ante los entes de control.
+              Distribuimos Diesel, Biocombustibles y sus mezclas, Gasolinas,
+              Crudo Reducido (residuo) y Fuel Oil, al sector industrial y
+              naviero, con asesoría técnica, coordinación logística y
+              acompañamiento en los trámites ante los entes de control.
             </p>
 
             <div
@@ -147,7 +159,8 @@ export default function HomePage() {
               style={{ animationDelay: "240ms" }}
             >
               {[
-                { k: "3", v: "Productos en catálogo" },
+                // De la base: el catálogo lo edita administración.
+                { k: String(products.length), v: "Productos en catálogo" },
                 { k: "24 h", v: "Respuesta a soporte" },
                 { k: "2", v: "Sectores atendidos" },
                 { k: "100 %", v: "Facturación electrónica" },
@@ -176,16 +189,19 @@ export default function HomePage() {
                   Catálogo
                 </p>
                 <p className="mt-1 text-sm text-fg-muted">
-                  Tres productos, un mismo estándar de servicio
+                  Sectores industrial y naviero, un mismo estándar de servicio
                 </p>
               </div>
 
-              <ul className="divide-y divide-[color:var(--border)]">
-                {products.map((p) => (
+              {/* Las tres líneas que eligió Distrisel, con el nombre de la
+                  familia; el volumen sale del producto. */}
+              <ul className="divide-y divide-[color:var(--border)]" data-destacados>
+                {destacados.map(({ etiqueta, p }) => (
                   <li key={p.id}>
                     <Link
                       href={`/productos/${p.slug}`}
                       className="group flex items-center gap-4 px-6 py-4 transition hover:bg-surface-muted"
+                      data-destacado={p.slug}
                     >
                       <span
                         className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
@@ -208,10 +224,9 @@ export default function HomePage() {
                         </svg>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{p.name}</span>
+                        <span className="block font-semibold">{etiqueta}</span>
                         <span className="mt-0.5 block truncate text-xs text-fg-subtle">
-                          {p.category} · desde{" "}
-                          {formatQuantity(p.min_order, p.unit)}
+                          {volumenMinimoTexto(p.min_order, p.unit, formatQuantity)}
                         </span>
                       </span>
                       <svg
@@ -230,6 +245,19 @@ export default function HomePage() {
                   </li>
                 ))}
               </ul>
+
+              <div className="border-t border-border-base px-6 py-4" data-otros-productos>
+                <p className="text-sm text-fg-muted">
+                  Distrisel vende además otros productos para los sectores
+                  industrial y naviero.
+                </p>
+                <Link
+                  href="/productos"
+                  className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
+                >
+                  Ver el catálogo completo por sector
+                </Link>
+              </div>
 
               <div className="border-t border-border-base bg-surface-muted px-6 py-4">
                 <p className="text-xs leading-relaxed text-fg-muted">
@@ -251,77 +279,70 @@ export default function HomePage() {
       <section className="container-page py-20 sm:py-24">
         <SectionHeading
           eyebrow="Catálogo"
-          title="Nuestros combustibles"
-          description="Cada producto tiene su ficha técnica con características, usos y los sectores donde se emplea."
+          title="Combustibles para el sector industrial y naviero"
+          description="Vendemos a dos sectores. Elija el suyo para ver sus productos, con el volumen mínimo y la hoja de seguridad de EP PETROECUADOR de cada uno."
         />
 
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {products.map((p) => {
-            const sectors = parseSectors(p).slice(0, 3);
-            const accent = p.accent === "accent";
+        {/* Una tarjeta ilustrada por sector, entera un enlace a su parte del
+            catálogo. Los productos se nombran dentro, sin enlace propio: una
+            tarjeta que es un enlace no puede llevar otros dentro. */}
+        <div className="mt-12 grid gap-6 md:grid-cols-2">
+          {SECTORES_CATALOGO.map((sector) => {
+            const delSector = products.filter((p) => p.sector === sector.clave);
+            if (!delSector.length) return null;
+            const minimos = delSector.map((p) => p.min_order).filter((n) => n > 0);
+            const desde = minimos.length ? Math.min(...minimos) : 0;
             return (
               <Link
-                key={p.id}
-                href={`/productos/${p.slug}`}
+                key={sector.clave}
+                href={`/productos#${sector.clave}`}
                 className="card card-hover group flex flex-col p-6"
+                data-sector-portada={sector.clave}
               >
-                {/* Ilustración según el destino habitual del producto */}
-                <div
-                  className={`-mx-6 -mt-6 mb-5 rounded-t-[var(--radius-card)] px-6 pt-5 ${
-                    accent ? "bg-accent-500/8" : "bg-brand-500/8"
-                  }`}
-                >
+                <div className="-mx-6 -mt-6 mb-5 rounded-t-[var(--radius-card)] bg-brand-500/8 px-6 pt-5">
                   <IlustracionProducto
-                    slug={p.slug}
-                    className="mx-auto block h-28 w-full max-w-[15rem]"
+                    slug={sector.clave === "industrial" ? "fuel-oil" : ""}
+                    sector={sector.clave}
+                    className="mx-auto block h-36 w-full max-w-[18rem]"
                   />
                 </div>
 
-                <span
-                  className={`badge self-start ${
-                    accent
-                      ? "border-accent-500/30 bg-accent-500/10 text-accent-700 dark:text-accent-400"
-                      : "border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300"
-                  }`}
-                >
-                  {p.category}
+                <span className="badge self-start border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300">
+                  {delSector.length} productos
                 </span>
+                <h3 className="mt-3 text-2xl font-bold">{sector.nombre}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-fg-muted">{sector.descripcion}</p>
 
-                <h3 className="mt-3 text-xl font-bold">{p.name}</h3>
-                <p className="mt-1 text-sm font-medium text-fg-subtle">
-                  {p.tagline}
-                </p>
-                <p className="mt-3 flex-1 text-sm leading-relaxed text-fg-muted">
-                  {p.summary}
-                </p>
+                <ul className="mt-5 flex flex-1 flex-wrap content-start gap-1.5">
+                  {delSector.map((p) => (
+                    <li
+                      key={p.id}
+                      className="rounded-md bg-surface-muted px-2 py-1 text-xs font-medium text-fg-muted"
+                    >
+                      {p.name}
+                    </li>
+                  ))}
+                </ul>
 
-                {sectors.length > 0 && (
-                  <ul className="mt-5 flex flex-wrap gap-1.5">
-                    {sectors.map((sec) => (
-                      <li
-                        key={sec}
-                        className="rounded-md bg-surface-muted px-2 py-1 text-[0.6875rem] font-medium text-fg-muted"
-                      >
-                        {sec}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-600 dark:text-brand-400">
-                  Ver ficha técnica
-                  <svg
-                    className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
+                <span className="mt-6 flex items-center justify-between gap-3 border-t border-border-base pt-4 text-sm">
+                  <span className="text-fg-subtle">
+                    {desde > 0 ? `desde ${formatQuantity(desde, "galón")}` : "volumen a convenir"}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-brand-600 dark:text-brand-400">
+                    Ver productos
+                    <svg
+                      className="h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                  </span>
                 </span>
               </Link>
             );
@@ -378,7 +399,7 @@ export default function HomePage() {
         <SectionHeading
           eyebrow="A quién servimos"
           title="Los equipos que abastecemos"
-          description="Nadie pide «un destilado medio»: pide combustible para lo que tiene encendido. Busque su equipo y llegará al producto que le corresponde, con su volumen mínimo."
+          description="Nadie pide un tipo de combustible: pide combustible para lo que tiene encendido. Busque su equipo y llegará al producto que le corresponde."
         />
 
         <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -419,6 +440,7 @@ export default function HomePage() {
                       // parecen la misma pegada cuatro veces.
                       <IlustracionProducto
                         slug={producto.slug}
+                        sector={producto.sector}
                         escena={eq.escena}
                         className={`block aspect-[16/9] w-full ${
                           accent ? "bg-accent-500/10" : "bg-brand-500/10"
@@ -469,7 +491,7 @@ export default function HomePage() {
                     </svg>
                   </span>
                   <span className="mt-1 text-xs text-fg-subtle">
-                    desde {formatQuantity(producto.min_order, producto.unit)}
+                    {volumenMinimoTexto(producto.min_order, producto.unit, formatQuantity)}
                   </span>
                   </div>
                 </Link>

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { audit, db } from "@/lib/db";
 import { requireRole, requireStaff, requireUser } from "@/lib/auth";
 import { addTicketMessage, createCustomerTicket } from "@/lib/tickets";
-import { getTicket } from "@/lib/data";
+import { contarUsoPredefinida, getTicket, notificar } from "@/lib/data";
+import { enviarWhatsappCaso } from "@/lib/mesa/whatsapp";
 import { TICKET_CATEGORIES, type TicketPriority } from "@/lib/types";
 import type { PublicUser } from "@/lib/types";
 
@@ -72,7 +73,19 @@ export async function createTicketAction(
 const replySchema = z.object({
   ticketId: z.coerce.number().int().positive(),
   body: z.string().trim().min(1, "Escriba un mensaje.").max(4000),
-  internal: z.coerce.boolean().optional(),
+  /**
+   * Por dónde sale. La pestaña del redactor lo pone en un campo oculto: con
+   * `useActionState` no hay que fiarse del botón pulsado (ver CLAUDE.md).
+   *   cliente           visible para el cliente: en su cuenta, o por correo si no la tiene
+   *   whatsapp          por el proveedor de WhatsApp, esperando su respuesta
+   *   whatsapp_manual   lo escribió el ejecutivo desde su WhatsApp; aquí se registra
+   *   interna           nota que el cliente no ve
+   */
+  modo: z.enum(["cliente", "whatsapp", "whatsapp_manual", "interna"]).default("cliente"),
+  /** Cómo queda el ticket al enviar: igual, esperando al cliente o resuelto. */
+  despues: z.enum(["", "esperando_cliente", "resuelto"]).default(""),
+  /** La respuesta predefinida que se usó, para contarla. */
+  predefinida: z.coerce.number().int().nonnegative().default(0),
 });
 
 export async function replyTicketAction(
@@ -84,28 +97,66 @@ export async function replyTicketAction(
   const parsed = replySchema.safeParse({
     ticketId: formData.get("ticketId"),
     body: formData.get("body"),
-    internal: formData.get("internal") === "on",
+    // Compatibilidad con la casilla de antes, por si un formulario la manda.
+    modo: formData.get("modo") || (formData.get("internal") === "on" ? "interna" : undefined),
+    despues: formData.get("despues") ?? undefined,
+    predefinida: formData.get("predefinida") || undefined,
   });
 
   if (!parsed.success) {
     return { error: "Escriba un mensaje antes de enviar." };
   }
 
+  let ticket;
   try {
-    assertCanAccess(user, parsed.data.ticketId);
+    ticket = assertCanAccess(user, parsed.data.ticketId);
   } catch (error) {
     return { error: (error as Error).message };
   }
 
-  // Solo el personal interno puede dejar notas que el cliente no ve.
-  const internal = user.role !== "customer" && Boolean(parsed.data.internal);
+  // Un cliente solo responde en su ticket: ni notas internas, ni WhatsApp, ni
+  // cambiar el estado, aunque mande esos campos a mano.
+  const personal = user.role !== "customer";
+  const modo = personal ? parsed.data.modo : "cliente";
 
-  addTicketMessage({
-    ticketId: parsed.data.ticketId,
-    author: user,
-    body: parsed.data.body,
-    internal,
-  });
+  if (modo === "whatsapp") {
+    const r = await enviarWhatsappCaso({ ticket, autor: user, texto: parsed.data.body });
+    if ("error" in r) return { error: r.error };
+  } else {
+    if (modo === "cliente" && personal && !ticket.user_id && !ticket.guest_email) {
+      return { error: "Este caso no tiene correo ni cuenta: la respuesta no le llegaría. Escríbale por WhatsApp." };
+    }
+    addTicketMessage({
+      ticketId: ticket.id,
+      author: user,
+      body: parsed.data.body,
+      internal: modo === "interna",
+      via:
+        modo === "whatsapp_manual"
+          ? "whatsapp_manual"
+          : modo === "cliente" && personal && !ticket.user_id
+            ? "correo"
+            : "portal",
+    });
+  }
+
+  if (personal && parsed.data.predefinida) contarUsoPredefinida(parsed.data.predefinida);
+
+  if (personal && parsed.data.despues && parsed.data.despues !== ticket.status) {
+    db.prepare(
+      `UPDATE tickets SET status = ?, updated_at = datetime('now'),
+              closed_at = CASE WHEN ? = 'resuelto' THEN datetime('now') ELSE NULL END
+        WHERE id = ?`,
+    ).run(parsed.data.despues, parsed.data.despues, ticket.id);
+    audit({
+      actorId: user.id,
+      actorName: user.name,
+      action: "ticket.updated",
+      entity: "ticket",
+      entityId: ticket.code,
+      detail: `estado → ${parsed.data.despues} (al responder)`,
+    });
+  }
 
   revalidatePath(`/cuenta/tickets/${parsed.data.ticketId}`);
   revalidatePath(`/portal/tickets/${parsed.data.ticketId}`);
@@ -181,6 +232,16 @@ export async function updateTicketAction(
 
   params.push(ticketId);
   db.prepare(`UPDATE tickets SET ${sets.join(", ")} WHERE id = ?`).run(...params);
+
+  // A quien le asignan un caso se le avisa, salvo que se lo asigne a sí mismo.
+  if (assignedTo && assignedTo > 0 && assignedTo !== ticket.assigned_to && assignedTo !== user.id) {
+    notificar(assignedTo, {
+      evento: "ticket_asignado",
+      titulo: `${user.name} le asignó ${ticket.code}`,
+      cuerpo: ticket.subject,
+      enlace: `/portal/tickets/${ticketId}`,
+    });
+  }
 
   audit({
     actorId: user.id,

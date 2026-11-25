@@ -180,7 +180,7 @@ const limpiarLimites = (enlaceId) => {
 console.log("\nEl enlace sale solo al emitir la oferta");
 
 const v = await pestaña();
-await v.goto(BASE + "/solicitar-cotizacion?producto=diesel-2");
+await v.goto(BASE + "/solicitar-cotizacion?producto=diesel-2-industrial");
 await v.fill("#nombre", "Andrés Vera");
 await v.fill("#correo", "andres@camaronera.example");
 await v.fill("#telefono", "099 555 1234");

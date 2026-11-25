@@ -44,7 +44,7 @@ await p.waitForTimeout(900);
 await p.click('a[href="/productos"]');
 await p.waitForLoadState("networkidle");
 await p.waitForTimeout(900);
-await p.click('a[href="/productos/diesel-2"]');
+await p.click('a[href="/productos/diesel-2-industrial"]');
 await p.waitForLoadState("networkidle");
 await p.waitForTimeout(1200);
 await p.goto(BASE + "/contacto");
