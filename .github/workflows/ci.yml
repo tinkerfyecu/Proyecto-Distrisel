@@ -1,9 +1,11 @@
 
-name: Distrisel CI
+name: Quality Gate - Distrisel
 
 on:
   push:
   pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -25,5 +27,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate code with ESLint
+        run: npm run lint
+
       - name: Build application
         run: SESSION_SECRET="$(openssl rand -hex 32)" npm run build
+
+      - name: Prepare dist folder
+        run: |
+          mkdir -p dist
+          rsync -a --exclude='cache/' --exclude='.env*' .next/ dist/
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: distrisel-build
+          path: dist/
+          if-no-files-found: error
