@@ -93,7 +93,8 @@ async function contactar(p, { trampa = false } = {}) {
   await p.waitForTimeout(900);
   return p.innerText("body");
 }
-const mensajes = () => fila("SELECT COUNT(*) AS n FROM contact_messages").n;
+// Cada mensaje de la web es un ticket del canal «contacto».
+const mensajes = () => fila("SELECT COUNT(*) AS n FROM tickets WHERE canal = 'contacto'").n;
 const contacto = await pestaña("203.0.113.60");
 const mensajesAntes = mensajes();
 await contactar(contacto, { trampa: true });

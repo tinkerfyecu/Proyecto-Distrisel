@@ -35,7 +35,7 @@ const DESTINO = path.join(RAIZ, "seed", "equipos");
 /** Los equipos de la portada, con la misma clave que usa su icono. */
 const CLAVES = [
   "caldera", "industrial", "agricola",
-  "naviero", "pesquero", "electrica", "transporte",
+  "naviero", "pesquero", "electrica",
   "portada", // la fotografía grande del hero, si algún día la hay
 ];
 

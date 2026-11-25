@@ -905,7 +905,7 @@ ok(violaciones.length > 0, "y el navegador lo rechaza por la política");
 await pa.unroute(BASE + "/contacto");
 
 violaciones.length = 0;
-for (const ruta of ["/", "/productos/diesel-2", "/contacto", "/ingresar", "/preguntas-frecuentes"]) {
+for (const ruta of ["/", "/productos/diesel-2-industrial", "/contacto", "/ingresar", "/preguntas-frecuentes"]) {
   await pa.goto(BASE + ruta);
   await pa.waitForTimeout(400);
 }

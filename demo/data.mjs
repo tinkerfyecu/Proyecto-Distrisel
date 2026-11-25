@@ -13,92 +13,25 @@
  * Lo que crean las personas que usan la demostración sí lleva fecha absoluta.
  */
 
-export const products = [
-  {
-    id: "diesel-2",
-    slug: "diesel-2",
-    name: "Diesel 2",
-    tagline: "El destilado medio de mayor demanda industrial y naviera",
-    category: "Destilado",
-    summary:
-      "Combustible destilado de uso general para motores de autoencendido por compresión, calderos y turbinas de generación. Es también el diluyente habitual en la preparación de combustibles marinos IFO.",
-    characteristics:
-      "Es la fracción más pesada que se obtiene del petróleo por destilación atmosférica; destila entre la temperatura en que termina la destilación del Diesel 1 y aquella hasta la cual se puede calentar el petróleo sin que se produzca rompimiento de moléculas (craqueo).\n\nLos hidrocarburos presentes en este combustible son de carácter saturado —parafínicos y nafténicos—, así como aromáticos y de carácter mixto. Tiene resistencia baja al autoencendido, es decir, se enciende por compresión, y su tensión superficial baja permite la fácil pulverización en los inyectores. Su bajo contenido de azufre admite la utilización de lubricantes con bajo número de TBN.",
-    uses:
-      "Se utiliza en motores de autoencendido por compresión empleados en el transporte pesado y en el sector naviero de cabotaje, en turbinas de generación eléctrica y en motores estacionarios de diverso tipo utilizados en la industria. También se usa en calderos para la generación de vapor y como diluyente en la preparación de los combustibles marinos IFO.",
-    specs: [
-      { label: "Tipo", value: "Destilado medio" },
-      { label: "Encendido", value: "Por compresión" },
-      { label: "Contenido de azufre", value: "Bajo" },
-      { label: "Presentación", value: "Autotanque / abastecimiento a buque" },
-      { label: "Unidad de venta", value: "Galón" },
-    ],
-    sectors: ["Industrial", "Naviero de cabotaje", "Generación eléctrica", "Transporte pesado"],
-    unit: "galón",
-    min_order: 1000,
-    accent: "brand",
+import { DESTACADOS_PORTADA, PRODUCTOS_INICIALES, SECTORES_CATALOGO } from "../src/lib/catalogo-inicial.ts";
+import { hojaSeguridad } from "../src/lib/hojas-seguridad.ts";
+import { PREDEFINIDAS_INICIALES } from "../src/lib/mesa/predefinidas-iniciales.ts";
+
+// El catálogo es el mismo de la plataforma (src/lib/catalogo-inicial.ts), sin
+// copiarlo: la revisión de contenido de Distrisel se aplica a los dos a la vez.
+// La demostración es un solo archivo sin servidor, así que la hoja de
+// seguridad enlaza a la original en EP PETROECUADOR en vez de a una copia.
+export const products = PRODUCTOS_INICIALES.map((p) => {
+  const hoja = hojaSeguridad(p.hoja_seguridad);
+  return {
+    ...p,
+    id: p.slug,
     active: 1,
-    sort_order: 1,
-  },
-  {
-    id: "fuel-oil",
-    slug: "fuel-oil",
-    name: "Fuel Oil No. 4",
-    tagline: "Combustible residual para industria pesada y generación",
-    category: "Residual",
-    summary:
-      "Combustible netamente industrial de alta viscosidad, orientado a industria pesada y a la generación de vapor. En el sector naviero internacional se emplea diluido con diesel para obtener IFO.",
-    characteristics:
-      "Las fracciones remanentes de la destilación atmosférica y de otros procesos —destilación al vacío, craqueo térmico y catalítico— representan aproximadamente el 40 % de la cantidad de petróleo que ingresa a una refinería. A estas fracciones se las conoce con el nombre genérico de «residuo».\n\nLa composición química de estas fracciones la conforman moléculas grandes con ciclos de doble enlace, pobres en hidrógeno, que se oxidan fácilmente y con tendencia a formar resinas y asfaltenos. De ahí que este producto contenga en gran cantidad complejos oxigenados y compuestos de azufre y nitrógeno. Las resinas y compuestos asfálticos le confieren el color negro y la viscosidad alta.",
-    uses:
-      "En el mercado interno se comercializa el Fuel Oil No. 4, cuya viscosidad fluctúa entre los 4000 y los 5000 segundos Redwood. Es un combustible netamente industrial, orientado especialmente a la industria pesada: fábricas de cemento, laminado de hierro, ingenios azucareros y otras. También se utiliza para la producción de vapor de agua en turbinas de generación de electricidad. El sector naviero internacional lo utiliza para consumo de máquinas principales, diluido con Diesel 1 o Diesel 2, combustible conocido como IFO.",
-    specs: [
-      { label: "Tipo", value: "Residual" },
-      { label: "Viscosidad", value: "4000 – 5000 s Redwood" },
-      { label: "Color", value: "Negro" },
-      { label: "Precalentamiento", value: "Requerido para bombeo" },
-      { label: "Unidad de venta", value: "Galón" },
-    ],
-    sectors: [
-      "Cementeras",
-      "Laminado de hierro",
-      "Ingenios azucareros",
-      "Generación eléctrica",
-      "Naviero internacional",
-    ],
-    unit: "galón",
-    min_order: 5000,
-    accent: "accent",
-    active: 1,
-    sort_order: 2,
-  },
-  {
-    id: "mdo2-nacional",
-    slug: "mdo2-nacional",
-    name: "MDO2 Nacional",
-    tagline: "Marine Diesel Oil para consumo de naves de bandera nacional",
-    category: "Marino",
-    summary:
-      "Destilado marino (Marine Diesel Oil) destinado al abastecimiento de embarcaciones de bandera nacional: pesca, cabotaje y servicios portuarios, con la documentación y los permisos habilitantes que exige el control marítimo.",
-    characteristics:
-      "El MDO2 es un destilado marino de características intermedias entre el diesel automotriz y los combustibles residuales. Ofrece una combustión estable en motores marinos de media y baja velocidad, con manejo más sencillo que un residual porque no requiere precalentamiento intensivo para su bombeo.\n\nSu comercialización está sujeta a la asignación de cupo y al código de consumo otorgado por EP PETROECUADOR, y a la presentación de los permisos habilitantes vigentes de la nave (matrícula de armador, permiso de pesca o de tráfico, según el segmento).",
-    uses:
-      "Abastecimiento de máquinas principales y auxiliares en embarcaciones pesqueras, remolcadores, gabarras y naves de cabotaje. Es el producto habitual para armadores que operan bajo cupo asignado dentro del segmento marítimo nacional.",
-    specs: [
-      { label: "Tipo", value: "Destilado marino" },
-      { label: "Segmento", value: "Naves de bandera nacional" },
-      { label: "Requiere cupo", value: "Sí — código EP PETROECUADOR" },
-      { label: "Entrega", value: "Abastecimiento a costado de buque" },
-      { label: "Unidad de venta", value: "Galón" },
-    ],
-    sectors: ["Pesquero", "Cabotaje", "Remolcadores y gabarras", "Servicios portuarios"],
-    unit: "galón",
-    min_order: 2000,
-    accent: "brand",
-    active: 1,
-    sort_order: 3,
-  },
-];
+    hoja: hoja ? { titulo: hoja.titulo, url: hoja.origen, paginas: hoja.paginas, version: hoja.version } : null,
+  };
+});
+
+export { SECTORES_CATALOGO, DESTACADOS_PORTADA };
 
 export const users = [
   {
@@ -149,7 +82,7 @@ export const users = [
     status: "active",
     h: 24 * 210,
     prefs: {
-      default_product: "mdo2-nacional",
+      default_product: "diesel-2-nacional",
       delivery_address: "Muelle 3, Puerto Marítimo de Guayaquil",
       city: "Guayaquil",
       contact_person: "María Salazar",
@@ -195,7 +128,7 @@ export const users = [
     status: "pending",
     h: 24 * 16,
     prefs: {
-      default_product: "mdo2-nacional",
+      default_product: "diesel-2-nacional",
       delivery_address: "Terminal Pesquero de Manta, Muelle 2",
       city: "Manta",
       contact_person: "Carla Zambrano",
@@ -232,12 +165,12 @@ const faqPairs = [
   [
     "Productos",
     "¿Qué productos comercializa Distrisel?",
-    "Comercializamos Diesel 2, Fuel Oil No. 4 y MDO2 Nacional. El Diesel 2 es un destilado medio para motores de compresión, calderos y turbinas. El Fuel Oil No. 4 es un residual de alta viscosidad para industria pesada y generación de vapor. El MDO2 Nacional es un destilado marino para embarcaciones de bandera nacional.",
+    "Vendemos combustibles para dos sectores. Al sector industrial: Diesel 2 Industrial, Diesel 2 Camaronero, Diesel Premium Industrial, Diesel Premium Camaronero, Gasolina Extra con Etanol Industrial y Camaronero, y Fuel Oil. Al sector naviero: Diesel 2 Nacional, Diesel Premium Marino o Nacional, Diesel 2 Pesquero y Diesel 2 Atunero. La ficha de cada producto, en la sección Productos, tiene su hoja de seguridad de EP PETROECUADOR.",
   ],
   [
     "Productos",
     "¿Qué producto conviene a una caldera industrial?",
-    "Para generación de vapor se utilizan tanto Diesel 2 como Fuel Oil No. 4. El Fuel Oil resulta más económico por unidad de energía y es habitual en industria pesada como cementeras e ingenios azucareros, pero exige precalentamiento para su bombeo. El Diesel 2 simplifica el manejo y es preferible cuando no se dispone de sistema de precalentamiento. Nuestro equipo técnico puede evaluar su instalación y recomendar la mejor opción.",
+    "Para generación de vapor se utilizan tanto Diesel 2 como Fuel Oil. El Fuel Oil resulta más económico por unidad de energía y es habitual en industria pesada como cementeras e ingenios azucareros, pero exige precalentamiento para su bombeo. El Diesel 2 simplifica el manejo y es preferible cuando no se dispone de sistema de precalentamiento. Nuestro equipo técnico puede evaluar su instalación y recomendar la mejor opción.",
   ],
   [
     "Productos",
@@ -247,7 +180,7 @@ const faqPairs = [
   [
     "Pedidos",
     "¿Cuál es el volumen mínimo de pedido?",
-    "El volumen mínimo depende del producto y de la modalidad de entrega. De forma referencial: 1.000 galones para Diesel 2, 2.000 galones para MDO2 Nacional y 5.000 galones para Fuel Oil No. 4. Los clientes registrados pueden solicitar una cotización desde su panel y nuestro equipo comercial confirma disponibilidad y condiciones.",
+    "El volumen mínimo depende del producto y de la modalidad de entrega. De forma referencial: 1.000 galones para Diesel 2, 2.000 galones para el diesel naviero nacional y 4.000 galones para Fuel Oil; en los demás productos se acuerda al cotizar. Los clientes registrados pueden solicitar una cotización desde su panel y nuestro equipo comercial confirma disponibilidad y condiciones.",
   ],
   [
     "Pedidos",
@@ -295,7 +228,7 @@ export const ordersBase = [
     id: "SC-2026-0001",
     code: "SC-2026-0001",
     user_id: "u-maria",
-    product_id: "mdo2-nacional",
+    product_id: "diesel-2-nacional",
     quantity: 8000,
     unit: "galón",
     delivery_address: "Muelle 3, Puerto Marítimo de Guayaquil",
@@ -327,7 +260,7 @@ export const ordersBase = [
     id: "SC-2026-0003",
     code: "SC-2026-0003",
     user_id: "u-maria",
-    product_id: "diesel-2",
+    product_id: "diesel-2-industrial",
     quantity: 4000,
     unit: "galón",
     delivery_address: "Muelle 3, Puerto Marítimo de Guayaquil",
@@ -386,24 +319,24 @@ function generarVentas() {
     {
       user: "u-jorge", ejecutivo: "u-luis",
       direccion: "Km 14.5 vía a Daule, Planta Norte",
-      compras: [["fuel-oil", 18000, 28000, 8], ["diesel-2", 2000, 5000, 2]],
+      compras: [["fuel-oil", 18000, 28000, 8], ["diesel-2-industrial", 2000, 5000, 2]],
       porMes: 2,
     },
     {
       user: "u-maria", ejecutivo: "u-luis",
       direccion: "Muelle 3, Puerto Marítimo de Guayaquil",
-      compras: [["mdo2-nacional", 6000, 12000, 7], ["diesel-2", 3000, 6000, 3]],
+      compras: [["diesel-2-nacional", 6000, 12000, 7], ["diesel-2-industrial", 3000, 6000, 3]],
       porMes: 2,
     },
     {
       user: "u-carla", ejecutivo: "u-ana",
       direccion: "Terminal Pesquero de Manta, Muelle 2",
-      compras: [["mdo2-nacional", 4000, 9000, 10]],
+      compras: [["diesel-2-nacional", 4000, 9000, 10]],
       porMes: 1,
     },
   ];
 
-  const precioBase = { "diesel-2": 2.05, "fuel-oil": 1.42, "mdo2-nacional": 2.55 };
+  const precioBase = { "diesel-2-industrial": 2.05, "fuel-oil": 1.42, "diesel-2-nacional": 2.55 };
   const canales = [["telefono", 38], ["whatsapp", 24], ["visita", 16], ["web", 14], ["correo", 8]];
 
   const MESES = 14;
@@ -477,11 +410,12 @@ export const tickets = [
     user_id: "u-maria",
     guest_name: null,
     guest_email: null,
-    subject: "Certificado de calidad del último despacho de MDO2",
+    subject: "Certificado de calidad del último despacho de diesel naviero",
     category: "Calidad de producto",
     priority: "media",
     status: "en_progreso",
     source: "web",
+    canal: "portal",
     assigned_to: "u-ana",
     h: 24 * 4,
     updated_h: 24 * 3,
@@ -497,6 +431,7 @@ export const tickets = [
     priority: "alta",
     status: "abierto",
     source: "web",
+    canal: "portal",
     assigned_to: null,
     h: 24 * 2,
     updated_h: 24 * 2,
@@ -506,12 +441,13 @@ export const tickets = [
     code: "TK-2026-0003",
     user_id: null,
     guest_name: "Ricardo Mendoza",
-    guest_email: "rmendoza@transportesdelsur.ec",
+    guest_email: "rmendoza@camaroneradelsur.ec",
     subject: "Requisitos para habilitarnos como cliente industrial",
     category: "Documentación y permisos",
     priority: "media",
     status: "esperando_cliente",
     source: "chatbot",
+    canal: "asistente",
     assigned_to: "u-luis",
     h: 24 * 5,
     updated_h: 119,
@@ -527,6 +463,7 @@ export const tickets = [
     priority: "baja",
     status: "resuelto",
     source: "web",
+    canal: "portal",
     assigned_to: "u-ana",
     h: 24 * 32,
     updated_h: 24 * 31,
@@ -542,9 +479,65 @@ export const tickets = [
     priority: "urgente",
     status: "abierto",
     source: "web",
+    canal: "portal",
     assigned_to: null,
     h: 3,
     updated_h: 3,
+  },
+  // Un WhatsApp que nadie ha atendido: lo que la campana enseña en «Pendiente ahora».
+  {
+    id: "TK-2026-0006",
+    code: "TK-2026-0006",
+    user_id: null,
+    guest_name: "Héctor Villamar",
+    guest_email: null,
+    guest_phone: "+593991234567",
+    subject: "WhatsApp: ¿Despachan Diesel 2 a costado de buque en Manta?",
+    category: "General",
+    priority: "media",
+    status: "abierto",
+    source: "telefono",
+    canal: "whatsapp",
+    assigned_to: null,
+    h: 1,
+    updated_h: 0.8,
+  },
+  // Los mensajes del formulario de contacto son tickets del canal «Web».
+  {
+    id: "TK-2026-0007",
+    code: "TK-2026-0007",
+    user_id: null,
+    guest_name: "Patricia Loor",
+    guest_email: "ploor@ingeniosanmiguel.com",
+    guest_phone: "+593 96 220 1180",
+    guest_company: "Ingenio San Miguel",
+    subject: "Suministro de Fuel Oil para la caldera durante la zafra",
+    category: "General",
+    priority: "media",
+    status: "abierto",
+    source: "web",
+    canal: "contacto",
+    assigned_to: null,
+    h: 21,
+    updated_h: 21,
+  },
+  {
+    id: "TK-2026-0008",
+    code: "TK-2026-0008",
+    user_id: null,
+    guest_name: "Andrés Cedeño",
+    guest_email: "acedeno@remolcadoresdelpacifico.ec",
+    guest_phone: "+593 99 771 4402",
+    guest_company: "Remolcadores del Pacífico",
+    subject: "Condiciones de abastecimiento de diesel naviero para remolcadores",
+    category: "General",
+    priority: "media",
+    status: "resuelto",
+    source: "web",
+    canal: "contacto",
+    assigned_to: "u-luis",
+    h: 24 * 7,
+    updated_h: 24 * 6,
   },
 ];
 
@@ -599,7 +592,7 @@ const msgRows = [
     null,
     "Ricardo Mendoza",
     "visitor",
-    "Consulta derivada del asistente virtual.\n\nSomos una empresa de transporte pesado en Durán y queremos comprar Diesel 2 directamente. ¿Qué necesitamos para habilitarnos y en cuánto tiempo sale el código de consumo?",
+    "Consulta derivada del asistente virtual.\n\nSomos una camaronera en Durán y queremos comprar Diesel 2 directamente. ¿Qué necesitamos para habilitarnos y en cuánto tiempo sale el código de consumo?",
     0,
     24 * 5,
   ],
@@ -639,10 +632,51 @@ const msgRows = [
     0,
     3,
   ],
+  [
+    "TK-2026-0006",
+    null,
+    "Héctor Villamar",
+    "visitor",
+    "Buenas tardes. Tenemos una flota pesquera de cuatro barcos en Manta. ¿Ustedes despachan Diesel 2 a costado de buque? ¿Qué requisitos necesitamos para comprarles?",
+    0,
+    1,
+    "whatsapp",
+  ],
+  ["TK-2026-0006", null, "Héctor Villamar", "visitor", "Consumimos unos 20.000 galones al mes entre los cuatro.", 0, 0.8, "whatsapp"],
+  [
+    "TK-2026-0007",
+    null,
+    "Patricia Loor",
+    "visitor",
+    "Buenas tardes, quisiera información sobre el suministro de Fuel Oil para nuestra caldera durante la zafra. Consumimos alrededor de 30.000 galones mensuales.",
+    0,
+    21,
+    "web",
+  ],
+  [
+    "TK-2026-0008",
+    null,
+    "Andrés Cedeño",
+    "visitor",
+    "Necesito conocer las condiciones para abastecimiento de diesel naviero a nuestros remolcadores en el puerto de Guayaquil.",
+    0,
+    24 * 7,
+    "web",
+  ],
+  [
+    "TK-2026-0008",
+    "u-luis",
+    "Luis Chávez",
+    "employee",
+    "Estimado Andrés, gracias por escribirnos. Abastecemos a costado de buque en el puerto de Guayaquil con el Diesel 2 Nacional. Para cotizarle necesitamos el volumen mensual estimado, el muelle habitual y la frecuencia de despacho. Con eso le preparamos la oferta y le explicamos los requisitos para habilitarse como cliente.",
+    0,
+    24 * 6,
+    "correo",
+  ],
 ];
 
 export const ticket_messages = msgRows.map(
-  ([ticket, author_id, author_name, author_role, body, internal, h], i) => ({
+  ([ticket, author_id, author_name, author_role, body, internal, h, via], i) => ({
     id: `msg-${String(i + 1).padStart(3, "0")}`,
     ticket,
     author_id,
@@ -650,40 +684,37 @@ export const ticket_messages = msgRows.map(
     author_role,
     body,
     internal,
+    // Por dónde viajó; el primero de un caso del asistente es su transcripción.
+    via: via ?? (ticket === "TK-2026-0003" && author_role === "visitor" ? "asistente" : "portal"),
     h,
   }),
 );
 
-export const contact_messages = [
-  {
-    id: "cm-001",
-    name: "Patricia Loor",
-    email: "ploor@ingeniosanmiguel.com",
-    phone: "+593 96 220 1180",
-    company: "Ingenio San Miguel",
-    message:
-      "Buenas tardes, quisiera información sobre el suministro de Fuel Oil No. 4 para nuestra caldera durante la zafra. Consumimos alrededor de 30.000 galones mensuales.",
-    handled: 0,
-    h: 21,
-  },
-  {
-    id: "cm-002",
-    name: "Andrés Cedeño",
-    email: "acedeno@remolcadoresdelpacifico.ec",
-    phone: "+593 99 771 4402",
-    company: "Remolcadores del Pacífico",
-    message:
-      "Necesito conocer las condiciones para abastecimiento de MDO2 a nuestros remolcadores en el puerto de Guayaquil.",
-    handled: 1,
-    h: 24 * 7,
-  },
-];
+// Los mensajes del formulario ya no tienen bandeja aparte: son tickets del canal
+// «Web» (TK-2026-0007 y 0008, arriba).
+
+/** Las respuestas predefinidas de la mesa de ayuda: las mismas que la plataforma. */
+export const predefinidas = PREDEFINIDAS_INICIALES.map((p, i) => ({
+  id: `pre-${i + 1}`,
+  ...p,
+  h: 24 * (30 - i),
+}));
+
+/** Los avisos de la campana con que empieza cada persona del equipo. */
+export const notificaciones = ["u-admin", "u-ana", "u-luis"].flatMap((usuario) => [
+  { id: `av-${usuario}-1`, user_id: usuario, evento: "ticket_nuevo", titulo: "Nuevo ticket TK-2026-0007 (Web)",
+    cuerpo: "Suministro de Fuel Oil para la caldera durante la zafra", enlace: "/portal/tickets/TK-2026-0007", leida: 0, h: 21 },
+  { id: `av-${usuario}-2`, user_id: usuario, evento: "ticket_nuevo", titulo: "Nuevo ticket TK-2026-0005 (Portal)",
+    cuerpo: "Estado de la solicitud de registro de Pesquera Manta", enlace: "/portal/tickets/TK-2026-0005", leida: 0, h: 3 },
+  { id: `av-${usuario}-3`, user_id: usuario, evento: "whatsapp_nuevo", titulo: "Nuevo WhatsApp de Héctor Villamar sin atender",
+    cuerpo: "¿Despachan Diesel 2 a costado de buque en Manta?", enlace: "/portal/tickets/TK-2026-0006", leida: 0, h: 1 },
+]);
 
 export const settings = {
   id: "app",
   company_name: "Distrisel",
   company_legal: "Distrisel S.A. — Comercializadora de Combustible del Ecuador",
-  tagline: "Combustible para la industria y el mar del Ecuador",
+  tagline: "Combustible para el sector industrial y naviero nacional del Ecuador",
   address: "General Robles 415 y Francisco Segura",
   city: "Guayaquil, Ecuador",
   phone_pbx: "(04) 244 0380 / (04) 234 3168",
@@ -740,7 +771,8 @@ export const DATA = {
   orders,
   tickets,
   ticket_messages,
-  contact_messages,
+  predefinidas,
+  notificaciones,
   audit_log,
   settings,
 };

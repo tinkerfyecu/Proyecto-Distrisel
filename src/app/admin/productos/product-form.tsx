@@ -5,6 +5,8 @@ import { useActionState } from "react";
 import { saveProductAction, type AdminState } from "@/app/actions/admin";
 import { FieldError, SubmitButton } from "@/components/forms";
 import { Alert } from "@/components/ui";
+import { SECTORES_CATALOGO } from "@/lib/catalogo-inicial";
+import { HOJAS_SEGURIDAD } from "@/lib/hojas-seguridad";
 
 const initial: AdminState = {};
 
@@ -23,6 +25,8 @@ export interface ProductFormValues {
   accent: string;
   sortOrder: number;
   active: boolean;
+  sector: string | null;
+  hojaSeguridad: string | null;
 }
 
 export function ProductForm({ product }: { product?: ProductFormValues }) {
@@ -89,7 +93,7 @@ export function ProductForm({ product }: { product?: ProductFormValues }) {
             name="tagline"
             className="input"
             defaultValue={product?.tagline}
-            placeholder="El destilado medio de mayor demanda industrial"
+            placeholder="Producto de mayor demanda del sector industrial y naviero"
           />
         </div>
 
@@ -102,8 +106,62 @@ export function ProductForm({ product }: { product?: ProductFormValues }) {
             name="category"
             className="input"
             defaultValue={product?.category ?? "Combustible"}
-            placeholder="Destilado, Residual, Marino…"
+            placeholder="Diesel, Gasolina, Fuel Oil…"
           />
+          <p className="mt-1 text-xs text-fg-subtle">
+            No se enseña en la ficha: la leen los buscadores.
+          </p>
+        </div>
+
+        <div>
+          <label className="label" htmlFor="sector">
+            Sector
+          </label>
+          <select
+            id="sector"
+            name="sector"
+            required
+            className="select"
+            defaultValue={product?.sector ?? ""}
+            aria-invalid={Boolean(err.sector)}
+          >
+            <option value="" disabled>
+              Elija el sector…
+            </option>
+            {SECTORES_CATALOGO.map((s) => (
+              <option key={s.clave} value={s.clave}>
+                {s.nombre}
+              </option>
+            ))}
+          </select>
+          <FieldError message={err.sector} />
+          <p className="mt-1 text-xs text-fg-subtle">
+            El catálogo agrupa los productos por sector.
+          </p>
+        </div>
+
+        <div>
+          <label className="label" htmlFor="hojaSeguridad">
+            Hoja de seguridad
+          </label>
+          <select
+            id="hojaSeguridad"
+            name="hojaSeguridad"
+            className="select"
+            defaultValue={product?.hojaSeguridad ?? ""}
+            aria-invalid={Boolean(err.hojaSeguridad)}
+          >
+            <option value="">Sin hoja publicada</option>
+            {HOJAS_SEGURIDAD.map((h) => (
+              <option key={h.clave} value={h.clave}>
+                {h.titulo} (EP PETROECUADOR)
+              </option>
+            ))}
+          </select>
+          <FieldError message={err.hojaSeguridad} />
+          <p className="mt-1 text-xs text-fg-subtle">
+            La que se abre desde la ficha del producto.
+          </p>
         </div>
 
         <div>

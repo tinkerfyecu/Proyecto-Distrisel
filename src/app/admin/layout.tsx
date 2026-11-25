@@ -11,6 +11,7 @@ import {
   hayAdministradorPropio,
   pedidosPendientes,
   purgarSiToca,
+  sinLeer,
   solicitudesDerechosPendientes,
 } from "@/lib/data";
 import { AvisoArranque } from "@/components/dashboard/aviso-arranque";
@@ -65,14 +66,11 @@ export default async function AdminLayout({
     { href: "/admin/productos", label: "Productos", icon: "productos" },
     { href: "/admin/equipos", label: "Fotos de equipos", icon: "sitio" },
     { href: "/admin/faqs", label: "Preguntas frecuentes", icon: "ayuda" },
-    {
-      href: "/admin/mensajes",
-      label: "Mensajes web",
-      icon: "mensajes",
-      badge: stats.newContacts,
-    },
     { href: "/admin/conversaciones", label: "Asistente virtual", icon: "chat" },
-    { href: "/portal/tickets", label: "Tickets", icon: "tickets" },
+    // Los mensajes del formulario de contacto son tickets del canal «Web»: ya
+    // no tienen bandeja aparte. La cifra, lo que nadie ha tomado todavía.
+    { href: "/portal/tickets?filtro=sin-asignar", label: "Tickets", icon: "tickets", badge: stats.unassignedTickets },
+    { href: "/portal/respuestas", label: "Respuestas", icon: "ayuda" },
     { href: "/portal/cotizaciones", label: "Cotizaciones", icon: "negocio" },
     { href: "/portal/pedidos", label: "Solicitudes", icon: "pedidos" },
     { href: "/admin/ajustes", label: "Ajustes", icon: "ajustes" },
@@ -80,7 +78,14 @@ export default async function AdminLayout({
   ];
 
   return (
-    <DashboardShell user={user} areaLabel="Administración" nav={nav} inactividadSegundos={INACTIVIDAD_SEGUNDOS} avisoSegundoFactor={aviso}>
+    <DashboardShell
+      user={user}
+      areaLabel="Administración"
+      nav={nav}
+      inactividadSegundos={INACTIVIDAD_SEGUNDOS}
+      avisoSegundoFactor={aviso}
+      campana={{ sinLeer: sinLeer(user.id), todos: "/portal/notificaciones" }}
+    >
       {arranque && (
         <AvisoArranque
           puedeBorrar={hayAdministradorPropio()}

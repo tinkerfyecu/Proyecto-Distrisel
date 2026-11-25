@@ -39,7 +39,7 @@ El navegador ya está en la imagen, en `/opt/pw-browsers/chromium`.
 ## Cómo se verifica
 
 Casi no hay pruebas unitarias: se comprueba recorriendo la plataforma en Chromium de
-verdad y contrastando contra la base de datos. **1124 comprobaciones** en diecinueve
+verdad y contrastando contra la base de datos. **1298 comprobaciones** en veintiún
 recorridos; con el servidor en marcha en el puerto 3100:
 
 | Recorrido | Qué cubre |
@@ -52,17 +52,19 @@ recorridos; con el servidor en marcha en el puerto 3100:
 | `node scripts/prueba-seguridad.mjs` | contraseña, segundo factor, caducidad, límite de intentos, cabeceras y política de contenido, la recomendación a los clientes (160) — **necesita el servidor con `SESSION_IDLE_MINUTES=1`** |
 | `node scripts/prueba-segmentos.mjs` | quién llega a qué: el código (cada acción y página comprueba la sesión) y cada página privada con cada figura; un solo formato de campo en todas (13) |
 | `node scripts/prueba-acceso.mjs` | entrar con correo o nombre de usuario, el límite por cuenta, y las llaves de acceso con el autenticador virtual de Chromium (40) |
-| `node scripts/prueba-privacidad.mjs` | LOPDP: política, consentimientos, Mis datos, solicitudes con plazo, anonimizar, conservación, no medirme (37) |
+| `node scripts/prueba-privacidad.mjs` | LOPDP: política, consentimientos, Mis datos, solicitudes con plazo, anonimizar, conservación, no medirme (38) |
 | `node scripts/prueba-arranque.mjs` | la cuenta de arranque admin/admin sobre una base de lanzamiento, con **su propio servidor en el 3101** —necesita `npm run build` antes— (20) |
 | `node scripts/prueba-integraciones.mjs` | la bandeja hacia Listo Soft, sin duplicados allí (clientes por RUC, facturas cuya respuesta se perdió), el aviso firmado de entrada con hora y sin repeticiones, con **su propio servidor en el 3102 y un Listo Soft falso en el 3999** —necesita `npm run build` antes— (34) |
-| `node scripts/prueba-asistente.mjs` | el asistente solo del negocio: barrera de temas e inyección, clasificador, guardia de salida contra datos inventados, historial desde la base, tickets vigilados; con **su propio servidor en el 3103 y una API de Anthropic falsa en el 3998** —necesita `npm run build` antes— (31) |
+| `node scripts/prueba-asistente.mjs` | el asistente solo del negocio: barrera de temas e inyección, clasificador, guardia de salida contra datos inventados, historial desde la base, tickets vigilados, la invitación a hacerse cliente; con **su propio servidor en el 3103 y una API de Anthropic falsa en el 3998** —necesita `npm run build` antes— (42) |
 | `node scripts/prueba-blindaje.mjs` | freno y campo trampa en registro y contacto, confirmar la identidad antes de lo grave, la bitácora sellada (21) |
 | `node scripts/prueba-cotizaciones.mjs` | cotizaciones de punta a punta: pedir sin cuenta, enlace con código, negociar, solo la versión vigente, aceptar sin pedido, la cuenta se la lleva al aprobarla, un pedido una vez, críticas, vencer, recuperar, borrar, retenciones, avisos sin precios (94) |
 | `node scripts/prueba-pedidos.mjs` | precio aprobado por el cliente y fijado al confirmar, etapas con historial y correcciones con motivo, cancelaciones, el seguimiento privado: código, nada comercial, no abre cuentas ni cotizaciones, bloqueo, revocar (43) |
+| `node scripts/prueba-catalogo.mjs` | la revisión de contenido de Distrisel punto por punto: portada, tarjeta, catálogo por sectores, fichas, hojas de seguridad (PDF sin la política de las páginas), pie y ministerio, direcciones viejas, administración; y una base vieja que se pone al día sin pisar lo editado (58) |
 | `node scripts/prueba-codigos.mjs` | códigos automáticos de los enlaces: el enlace sale solo por correo al emitir, el código por WhatsApp o SMS al pedirlo, cifrado en la bandeja, uso único, vencer, regenerar, espera, topes por enlace y por red, cinco intentos, fallo del proveedor, renovar un enlace vencido, el seguimiento del receptor, y sin proveedor de correo nada automático; con **su propio servidor en el 3104 y proveedores falsos (correo, Twilio, Meta) en el 3996** —necesita `npm run build` antes— (73) |
+| `node scripts/prueba-mesa.mjs` | la mesa de ayuda: «Mensajes web» convertidos en tickets, el formulario que abre uno, WhatsApp entrante firmado y sin duplicados, el redactor con sus tres destinos, WhatsApp saliente y la ventana de 24 horas, sugerencias sin datos de otro cliente, predefinidas, borradores con IA seudonimizados, la campana; con **su propio servidor en el 3105, un WhatsApp falso en el 3995 y una API de Anthropic falsa en el 3994** —necesita `npm run build` antes— (69) |
 | `node scripts/prueba-retencion.mjs` | fechas en hora de Guayaquil, importes al centavo, qué permite cada estado, qué protege del borrado, y en una base temporal: borrar vuelve a mirar, códigos que no se repiten, una aceptación por versión, un pedido por cotización, la tabla de consentimientos de una base vieja; móviles y peticiones a Twilio y Meta (71) — **no necesita servidor** |
 | `node scripts/prueba-cripto.mjs` | TOTP y QR contra referencias ajenas; la ventana de sesión; las siembras; la clave de sesión; la comparación de contraseñas; tipo de imagen por sus bytes, https hacia fuera, destinos tras entrar (46) — **no necesita servidor** |
-| `node demo/build.mjs && node demo/prueba.mjs` | demostración de un solo archivo, con su auditoría de campos y las barreras del asistente (205) |
+| `node demo/build.mjs && node demo/prueba.mjs` | demostración de un solo archivo, con su auditoría de campos, las barreras del asistente, su invitación a hacerse cliente, el catálogo por sectores y la mesa de ayuda con su campana (240) |
 
 El de seguridad quiere la base recién sembrada y una ventana de inactividad corta:
 
@@ -459,6 +461,75 @@ está sucio.
   atrás**, no esperando; y `limpiarLimites()` borra `intentos_ingreso` entero, que es también
   donde viven las cuotas por red. El cifrado de la bandeja solo se ve mientras el mensaje
   espera: por eso los proveedores falsos leen la base en el instante de recibir la petición.
+- **El catálogo de partida está en `src/lib/catalogo-inicial.ts`** y lo leen la semilla, la
+  demostración (`demo/data.mjs` lo importa) y `revisarCatalogo()` en `db.ts`. Después de
+  sembrar, el catálogo es de administración: no lo vuelva a escribir desde código. Si cambia
+  el contenido de partida otra vez, `revisarCatalogo()` solo corre una vez por base (ajuste
+  `catalogo_revision`): haga falta otra revisión, use otra marca y la misma regla —reescribir
+  solo lo que conserva el nombre sembrado—.
+- **Los productos se agrupan por `products.sector`** (`industrial`/`naviero`). Uno sin sector
+  va a «Otros productos» en el catálogo y no sale en la portada ni en el pie: por eso el
+  formulario de administración lo pide siempre.
+- **Las direcciones de los productos cambiaron** (`diesel-2` → `diesel-2-industrial`,
+  `mdo2-nacional` → `diesel-2-nacional`; `fuel-oil` sigue). Las viejas redirigen
+  (`DIRECCIONES_ANTERIORES`). Los recorridos usan las nuevas: un `?producto=diesel-2` ya no
+  preselecciona nada.
+- **Las hojas de seguridad son copias** de las de EP PETROECUADOR en `public/hojas-seguridad/`
+  (`src/lib/hojas-seguridad.ts` dice de dónde y de cuándo). El middleware excluye los `.pdf`:
+  con la política de contenido de las páginas (`object-src 'none'`) el visor de Chrome los
+  deja en blanco. El Fuel Oil no tiene: EP PETROECUADOR no la publica. `public/` no existía
+  antes: el `Dockerfile` la copia ahora a la imagen final; sin esa línea, en Render las hojas
+  darían 404 mientras en local funcionan.
+- **Distrisel no vende a transporte pesado**: no lo vuelva a poner en equipos, sectores de
+  registro, textos de productos ni en el asistente.
+- **En una comprobación de la demostración, no busque un nombre de producto en todo el
+  texto**: el pie los nombra todos en cualquier página. Mire el título (`h1`).
+- **La invitación a hacerse cliente la añade el servidor**, no el modelo
+  (`quiereSerCliente()` en `src/lib/asistente/intencion.ts`, que la demostración incrusta como
+  las barreras): con IA se envía como un trozo más de texto al final y el `done` lleva
+  `oferta: "registro"`. Solo a visitantes y con `registration_open`: sin esa condición, el
+  botón lleva a un registro que lo rechaza. En `demo/prueba.mjs` la conversación sigue al
+  entrar, así que mire solo la última burbuja: la de antes, con su invitación, sigue ahí.
+- **Las tarjetas de sector de la portada enlazan a `/productos#<sector>`**, y en la
+  demostración `ir()` parte la ruta por `#` y baja a la sección tras pintar. Un ancla nueva
+  necesita el `id` en la sección y `scroll-margin-top`, o queda tapada por la cabecera.
+- **Todos los canales abren tickets por `abrirTicket()`** (`src/lib/tickets.ts`), que pone el
+  canal y avisa al personal. `tickets.source` es un CHECK de la primera versión que SQLite no
+  deja ampliar: el canal va en `tickets.canal` (sin CHECK) y un WhatsApp se guarda con origen
+  `telefono`. Los tickets viejos no tienen canal y `canalDe()` lo deduce; los filtros SQL
+  hacen lo mismo con un `COALESCE`.
+- **«Mensajes web» se unió a los tickets**: el formulario de contacto llama a
+  `crearTicketContacto()` y `contactoATickets()` (en `db.ts`) convierte lo de antes en cada
+  arranque **sin borrar** las filas, que apuntan a su ticket. Corre en una transacción
+  inmediata que relee, porque la compilación abre la base desde varios procesos; y por lo
+  mismo `migrate()` tolera «duplicate column name». `/admin/mensajes` redirige, y
+  `prueba-segmentos.mjs` lo sabe por su lista `REDIRIGEN`.
+- **El redactor de tickets envía con `onSubmit`, no con `action`**, para que un envío fallido
+  —WhatsApp que no acepta— no vacíe el texto. La pestaña va en el campo oculto `modo`.
+- **Un WhatsApp entrante no vincula cuentas** aunque el número coincida con el de una: se
+  enseña como pista. Lo repetido lo frena el índice único `idx_tmsg_externo` (y una consulta
+  antes); la ruta `/api/whatsapp` es pública a propósito y la protege la firma.
+- **Responder por WhatsApp necesita solo el número y su clave** (`configuracionWhatsappCasos()`),
+  no la plantilla de los códigos. Fuera de las 24 horas desde el último mensaje del cliente
+  WhatsApp rechaza el texto libre: el redactor ofrece `wa.me` y registra el mensaje como
+  `whatsapp_manual`.
+- **Las sugerencias de la mesa son puras y compartidas** (`src/lib/mesa/similares.ts`): la
+  demostración las incrusta en su propio ámbito `MESA`, porque repiten nombres de ayuda
+  (`sinTildes`) con las barreras del asistente. Toda respuesta de otro caso pasa por
+  `generalizar()` antes de sugerirse: sin eso saludaría a otro cliente y lo delataría.
+- **Los borradores con IA de la mesa están apagados** (ajuste `mesa_ia`) y mandan el caso por
+  `seudonimizar()` en **una sola pasada** con el borrador —dos pasadas darían la misma marca a
+  dos cosas distintas—. El nombre va en la cabecera del caso como marca: sin él, el modelo no
+  tenía a quién saludar. Los nombres se buscan sin distinguir tildes.
+- **La campana pregunta a `/api/avisos`**, fuera del middleware, y así no renueva la sesión.
+  Si la mueve a una ruta que pase por el middleware, una pestaña abierta no caducaría nunca.
+  Hay dos campanas en la página (cabecera móvil y de escritorio): en un recorrido, use
+  `[data-campana]:visible`.
+- **En una página de cliente, el primer botón de envío es «Cerrar sesión»**, en la barra
+  lateral: apunte al formulario (`form:has(textarea[name="body"])`).
+- **Las tarjetas de los equipos amplían y desplazan su ilustración**: el marco
+  (`.equipo-arte` en la demostración, el contenedor en la plataforma) necesita
+  `overflow: hidden` o el dibujo se sale por debajo y tapa el texto.
 - **Ningún aviso lleva precios.** `prueba-cotizaciones.mjs` revisa todos los correos de la
   bandeja contra los importes de todas las versiones; si añade un aviso, no ponga el total
   «para que sea más útil».
@@ -466,8 +537,11 @@ está sucio.
 ## Lo que falta antes de publicar
 
 Está al final del README, en «Antes de publicar»: el proveedor de correo (los avisos se
-generan y esperan en la bandeja), el proveedor de SMS o WhatsApp con su plantilla aprobada
+generan y esperan en la bandeja), confirmar con Distrisel los volúmenes «a convenir» y las
+interpretaciones del catálogo revisado, la hoja de seguridad del Fuel Oil, el proveedor de SMS o WhatsApp con su plantilla aprobada
 (sin él, el código lo da el ejecutivo), la base de los impuestos de las ofertas, datos técnicos de los productos por validar, la dirección definitiva
-del sitio, servirlo solo por https y ajustar el conector de Listo Soft a su API real. Lo que queda abierto en seguridad está en
+del sitio, servirlo solo por https, ajustar el conector de Listo Soft a su API real, dar de
+alta `/api/whatsapp` en el número de WhatsApp Business para la mesa de ayuda y decidir con el
+asesor de datos si se activan los borradores con IA de los tickets. Lo que queda abierto en seguridad está en
 «Seguridad»: el registro delata si un correo ya tiene cuenta (frenado por la cuota por red,
 pero sin verificar el correo no se cierra), y lo que depende del alojamiento.

@@ -67,6 +67,10 @@ export interface Product {
   active: number;
   sort_order: number;
   created_at: string;
+  /** «industrial» o «naviero» (src/lib/catalogo-inicial.ts); null si no se le asignó. */
+  sector: string | null;
+  /** Clave de su hoja de seguridad (src/lib/hojas-seguridad.ts), o null. */
+  hoja_seguridad: string | null;
 }
 
 export interface Spec {
@@ -85,6 +89,10 @@ export interface Ticket {
   priority: TicketPriority;
   status: TicketStatus;
   source: "web" | "chatbot" | "email" | "telefono";
+  /** Por dónde llegó (src/lib/mesa/canales.ts); null en los tickets de antes. */
+  canal: string | null;
+  guest_phone: string | null;
+  guest_company: string | null;
   assigned_to: number | null;
   created_at: string;
   updated_at: string;
@@ -99,6 +107,9 @@ export interface TicketMessage {
   author_role: string;
   body: string;
   internal: number;
+  /** «portal», «web», «correo», «whatsapp» o «whatsapp_manual»; null en los de antes. */
+  via: string | null;
+  externo_id: string | null;
   created_at: string;
 }
 
@@ -234,11 +245,13 @@ export const TICKET_CATEGORIES = [
   "Soporte técnico",
 ] as const;
 
+// Sin «Transporte pesado»: Distrisel no vende a ese segmento (revisión de
+// contenido de noviembre de 2026). Camaronero sí, en los dos sectores.
 export const SECTORS = [
   "Industrial",
   "Naviero / marítimo",
   "Generación eléctrica",
-  "Transporte pesado",
+  "Camaronero",
   "Pesquero",
   "Construcción",
   "Otro",

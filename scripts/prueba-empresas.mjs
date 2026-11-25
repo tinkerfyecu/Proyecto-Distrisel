@@ -145,8 +145,8 @@ ok(enCurso.includes("SC-2026-0005") && enCurso.includes("Pedro Álava"),
    "la pantalla de nueva solicitud enseña lo que ya está en curso en la empresa");
 
 const enSeisDias = new Date(Date.now() + 6 * 86400000).toISOString().slice(0, 10);
-const idDiesel = fila("SELECT id FROM products WHERE slug = 'diesel-2'").id;
-const idMdo = fila("SELECT id FROM products WHERE slug = 'mdo2-nacional'").id;
+const idDiesel = fila("SELECT id FROM products WHERE slug = 'diesel-2-industrial'").id;
+const idMdo = fila("SELECT id FROM products WHERE slug = 'diesel-2-nacional'").id;
 
 async function pedir(p, { producto, cantidad, fecha }) {
   await p.selectOption('select[name="productId"]', String(producto));
@@ -174,7 +174,7 @@ await maria.click('button:has-text("Enviar de todos modos")');
 await maria.waitForTimeout(1200);
 const aviso2 = await maria.locator("[data-parecidas]").innerText().catch(() => "");
 ok(cuantasSolicitudes() === antes && aviso2.includes("SC-2026-0001"),
-   "confirmar Diesel 2 y enviar MDO2 no cuela: avisa de la de MDO2 que ya existe");
+   "confirmar Diesel 2 y enviar Diesel 2 Nacional no cuela: avisa de la que ya existe");
 
 await maria.selectOption('select[name="productId"]', String(idDiesel));
 await maria.click('button:has-text("Enviar solicitud")');

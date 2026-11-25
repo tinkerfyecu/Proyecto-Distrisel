@@ -200,6 +200,12 @@ export function SettingsForm({ settings }: { settings: Record<string, string> })
             description="El personal la tiene obligatoria siempre. Los clientes pueden activarla por su cuenta desde su pantalla de seguridad; con esto se les exige."
           />
           <Toggle
+            name="mesa_ia"
+            checked={settings.mesa_ia === "1"}
+            title="Borradores con IA en los tickets"
+            description="Añade «Redactar con IA» y «Mejorar redacción» al responder un ticket. El texto del caso se envía a Anthropic, en Estados Unidos, sin nombres, correos ni números de identificación; la política de datos lo dice mientras esté activo. Las respuestas sugeridas a partir de casos anteriores funcionan siempre, sin IA y sin enviar nada fuera. Necesita la clave de IA."
+          />
+          <Toggle
             name="maintenance_mode"
             checked={settings.maintenance_mode === "1"}
             title="Modo mantenimiento"

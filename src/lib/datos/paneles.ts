@@ -55,8 +55,9 @@ export function adminStats(): AdminStats {
       "SELECT COUNT(*) AS n FROM orders WHERE status IN ('pendiente','cotizado')",
     ),
     totalOrders: scalar("SELECT COUNT(*) AS n FROM orders"),
+    // Mensajes de la web: tickets del canal «contacto» que siguen abiertos.
     newContacts: scalar(
-      "SELECT COUNT(*) AS n FROM contact_messages WHERE handled=0",
+      "SELECT COUNT(*) AS n FROM tickets WHERE canal = 'contacto' AND status IN ('abierto','en_progreso','esperando_cliente')",
     ),
     chatConversations: scalar("SELECT COUNT(*) AS n FROM chat_conversations"),
     escalatedChats: scalar(

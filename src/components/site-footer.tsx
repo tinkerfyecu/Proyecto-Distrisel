@@ -2,22 +2,28 @@ import Link from "next/link";
 import { Logo } from "./logo";
 import { getSettings } from "@/lib/db";
 import { telHref } from "@/lib/format";
+import { listProducts } from "@/lib/data";
+import { SECTORES_CATALOGO } from "@/lib/catalogo-inicial";
 
+// El Ministerio de Energía y el del Ambiente se fusionaron en el Ministerio de
+// Ambiente y Energía (Decreto Ejecutivo 94): un solo enlace en lugar de dos.
 const ENTES = [
-  { label: "Ministerio de Energía y Recursos Naturales No Renovables", href: "https://www.recursosyenergia.gob.ec/" },
+  { label: "Ministerio de Ambiente y Energía", href: "https://www.ambienteyenergia.gob.ec/" },
   { label: "EP PETROECUADOR", href: "https://www.eppetroecuador.ec" },
   { label: "Agencia de Regulación y Control de Energía", href: "https://www.controlrecursosyenergia.gob.ec/" },
-  { label: "Ministerio del Ambiente", href: "https://www.ambiente.gob.ec/" },
 ];
 
 export function SiteFooter() {
   const s = getSettings();
   const year = new Date().getFullYear();
+  // Del catálogo, no escritos aquí: un producto nuevo o retirado desde
+  // administración aparece o desaparece también del pie.
+  const productos = listProducts();
 
   return (
     <footer className="mt-24 border-t border-border-base bg-bg-elevated">
       <div className="container-page py-14">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <Logo />
             <p className="mt-3 max-w-xs text-sm leading-relaxed text-fg-muted">
@@ -30,31 +36,26 @@ export function SiteFooter() {
             </p>
           </div>
 
-          <div>
-            <h3 className="text-sm font-bold">Productos</h3>
-            <ul className="mt-3 space-y-2 text-sm text-fg-muted">
-              <li>
-                <Link className="hover:text-fg" href="/productos/diesel-2">
-                  Diesel 2
+          {SECTORES_CATALOGO.map((sector) => (
+            <div key={sector.clave} data-pie-sector={sector.clave}>
+              <h3 className="text-sm font-bold">
+                <Link className="hover:text-brand-600 dark:hover:text-brand-400" href={`/productos#${sector.clave}`}>
+                  {sector.nombre}
                 </Link>
-              </li>
-              <li>
-                <Link className="hover:text-fg" href="/productos/fuel-oil">
-                  Fuel Oil No. 4
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-fg" href="/productos/mdo2-nacional">
-                  MDO2 Nacional
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-fg" href="/servicios">
-                  Servicios
-                </Link>
-              </li>
-            </ul>
-          </div>
+              </h3>
+              <ul className="mt-3 space-y-2 text-sm text-fg-muted">
+                {productos
+                  .filter((p) => p.sector === sector.clave)
+                  .map((p) => (
+                    <li key={p.id}>
+                      <Link className="hover:text-fg" href={`/productos/${p.slug}`}>
+                        {p.name}
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          ))}
 
           <div>
             <h3 className="text-sm font-bold">Plataforma</h3>
@@ -62,6 +63,11 @@ export function SiteFooter() {
               <li>
                 <Link className="hover:text-fg" href="/nosotros">
                   Sobre nosotros
+                </Link>
+              </li>
+              <li>
+                <Link className="hover:text-fg" href="/servicios">
+                  Servicios
                 </Link>
               </li>
               <li>

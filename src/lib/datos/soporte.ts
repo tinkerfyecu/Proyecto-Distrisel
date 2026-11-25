@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "../db";
-import type { ContactMessage, Ticket, TicketMessage } from "../types";
+import type { Ticket, TicketMessage } from "../types";
 
 /** Tickets de soporte, sus mensajes y los mensajes del formulario de contacto. */
 
@@ -10,6 +10,7 @@ export interface TicketRow extends Ticket {
   requester_name: string;
   requester_email: string;
   requester_company: string | null;
+  requester_phone: string | null;
   assignee_name: string | null;
   message_count: number;
   last_activity: string;
@@ -19,7 +20,8 @@ const TICKET_SELECT = `
   SELECT t.*,
          COALESCE(u.name, t.guest_name, 'Visitante')     AS requester_name,
          COALESCE(u.email, t.guest_email, '')            AS requester_email,
-         u.company                                       AS requester_company,
+         COALESCE(u.company, t.guest_company)            AS requester_company,
+         COALESCE(t.guest_phone, u.phone)                AS requester_phone,
          a.name                                          AS assignee_name,
          (SELECT COUNT(*) FROM ticket_messages m WHERE m.ticket_id = t.id)
                                                          AS message_count,
@@ -38,6 +40,10 @@ export function listTickets(filter?: {
   assignedTo?: number | "unassigned";
   priority?: string;
   q?: string;
+  /** Un canal (src/lib/mesa/canales.ts). Los tickets de antes no lo tienen y se deducen del origen. */
+  canal?: string;
+  /** Solo estos tickets: los que cuenta una cifra de la campana. */
+  ids?: number[];
 }): TicketRow[] {
   const clauses: string[] = [];
   const params: unknown[] = [];
@@ -67,6 +73,17 @@ export function listTickets(filter?: {
   if (filter?.q) {
     clauses.push("(t.subject LIKE ? OR t.code LIKE ?)");
     params.push(`%${filter.q}%`, `%${filter.q}%`);
+  }
+  if (filter?.canal) {
+    clauses.push(
+      `COALESCE(t.canal, CASE t.source WHEN 'chatbot' THEN 'asistente' WHEN 'email' THEN 'correo'
+                                       WHEN 'telefono' THEN 'telefono' ELSE 'portal' END) = ?`,
+    );
+    params.push(filter.canal);
+  }
+  if (filter?.ids) {
+    clauses.push(`t.id IN (${filter.ids.map(() => "?").join(",") || "NULL"})`);
+    params.push(...filter.ids);
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
@@ -107,10 +124,5 @@ export function listTicketMessages(
     .all(ticketId) as TicketMessage[];
 }
 
-/* --------------------------------------------------- mensajes de contacto -- */
-
-export function listContactMessages(): ContactMessage[] {
-  return db
-    .prepare("SELECT * FROM contact_messages ORDER BY created_at DESC")
-    .all() as ContactMessage[];
-}
+// Los mensajes del formulario de contacto ya no tienen bandeja propia: cada uno
+// abre un ticket del canal «contacto» (ver contactoATickets en db.ts).

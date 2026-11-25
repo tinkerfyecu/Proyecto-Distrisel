@@ -1,6 +1,8 @@
 import "server-only";
 import { getSettings } from "./db";
 import { listFaqs, listProducts, parseSectors } from "./data";
+import { sectorCatalogo } from "./catalogo-inicial";
+import { hojaSeguridad } from "./hojas-seguridad";
 
 /**
  * Base de conocimiento y configuración del asistente virtual.
@@ -47,13 +49,19 @@ export function buildKnowledgeBase(): string {
       const sectors = parseSectors(p);
       return [
         `### ${p.name} (identificador: ${p.slug})`,
+        `Sector: ${sectorCatalogo(p.sector)?.nombre ?? "sin asignar"}`,
         `Categoría: ${p.category}`,
         `Resumen: ${p.summary}`,
         `Usos: ${p.uses}`,
         sectors.length ? `Sectores: ${sectors.join(", ")}` : "",
         especificaciones(p.specs),
-        `Volumen mínimo referencial: ${p.min_order} ${p.unit}es`,
+        p.min_order > 0
+          ? `Volumen mínimo referencial: ${p.min_order} ${p.unit}es`
+          : "Volumen mínimo: se acuerda al cotizar",
         `Ficha completa: /productos/${p.slug}`,
+        hojaSeguridad(p.hoja_seguridad)
+          ? `Hoja de seguridad de EP PETROECUADOR: ${hojaSeguridad(p.hoja_seguridad)!.archivo}`
+          : "Hoja de seguridad: EP PETROECUADOR no la publica en línea; se pide a Distrisel",
       ]
         .filter(Boolean)
         .join("\n");
@@ -106,8 +114,10 @@ ${who}
 Tu trabajo tiene tres partes:
 
 1. Responder preguntas sobre la empresa, los productos, los servicios y el proceso para ser cliente, usando solo la base de conocimiento que aparece más abajo.
-2. Recomendar el combustible adecuado. Para hacerlo bien necesitas saber el sector y el uso —caldera, industria, campo, motor marino, generación eléctrica, transporte— así que pregunta lo que falte antes de recomendar. Menciona la ficha del producto con su enlace.
+2. Recomendar el combustible adecuado. Para hacerlo bien necesitas saber el sector y el uso —caldera, industria, camaronera, campo, motor marino, flota pesquera o atunera, generación eléctrica— así que pregunta lo que falte antes de recomendar. Menciona la ficha del producto con su enlace. Distrisel vende a dos sectores, industrial y naviero, y no a flotas de transporte pesado.
 3. Derivar a una persona del equipo cuando haga falta, usando la herramienta \`crear_ticket_soporte\`.
+
+Cuando un visitante pregunte cómo hacerse cliente, explica el proceso y nada más: la plataforma añade sola, al final de tu respuesta, la invitación a solicitar la cuenta con un botón. No la repitas.
 
 Crea un ticket cuando la consulta necesite a alguien del equipo: precios y cotizaciones concretas, estado de un pedido o despacho, reclamos, problemas de facturación, revisión de documentación, o cuando la persona pida hablar con un humano. También cuando la pregunta sea del negocio pero la respuesta no esté en tu base de conocimiento. Antes de crear el ticket dile a la persona que vas a derivar su caso, y después confírmale el código que recibiste. Un ticket por conversación basta.
 

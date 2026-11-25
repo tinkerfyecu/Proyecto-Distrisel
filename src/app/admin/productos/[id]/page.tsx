@@ -51,6 +51,8 @@ export default async function EditarProductoPage({
             accent: product.accent,
             sortOrder: product.sort_order,
             active: product.active === 1,
+            sector: product.sector,
+            hojaSeguridad: product.hoja_seguridad,
           }}
         />
       </Card>

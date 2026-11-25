@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { sectorCatalogo } from "@/lib/catalogo-inicial";
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { listProducts, parseSectors } from "@/lib/data";
@@ -41,8 +42,8 @@ export default async function AdminProductosPage() {
                     >
                       {p.active ? "Visible" : "Oculto"}
                     </Badge>
-                    <Badge className="border-border-base bg-surface-muted text-fg-muted">
-                      {p.category}
+                    <Badge className="border-border-base bg-surface-muted text-fg-muted" data-sector-admin={p.sector ?? ""}>
+                      {sectorCatalogo(p.sector)?.nombre ?? "Sin sector"}
                     </Badge>
                   </div>
                   <p className="mt-1 text-sm text-fg-subtle">{p.tagline}</p>

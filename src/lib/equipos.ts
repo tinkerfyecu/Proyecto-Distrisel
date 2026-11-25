@@ -9,7 +9,7 @@ export interface Equipo {
   slug: string;
   /**
    * Escena propia para la tarjeta, cuando la del producto no retrata al sector.
-   * El agrícola es el caso: lo alimenta el Diesel 2, cuya escena es un
+   * El agrícola es el caso: lo alimenta el Diesel 2 Industrial, cuya escena es un
    * autotanque, y una tarjeta de campo con un camión no dice «campo».
    */
   escena?: "campo";
@@ -53,31 +53,26 @@ export const EQUIPOS: Equipo[] = [
     label: "Sector agrícola",
     nota: "Maquinaria de campo, riego y secado, con entrega en finca o frente de trabajo.",
     icon: "agricola",
-    slug: "diesel-2",
+    slug: "diesel-2-industrial",
     escena: "campo",
   },
   {
     label: "Sector naviero",
     nota: "Naves de bandera nacional bajo cupo, abastecidas a costado de buque.",
     icon: "naviero",
-    slug: "mdo2-nacional",
+    slug: "diesel-2-nacional",
   },
   {
     label: "Flota pesquera",
     nota: "Máquinas principales y auxiliares, con los permisos del segmento vigentes.",
     icon: "pesquero",
-    slug: "mdo2-nacional",
+    slug: "diesel-2-pesquero",
   },
   {
     label: "Generadores de diésel",
     nota: "Generación eléctrica propia y respaldo que no puede fallar.",
     icon: "electrica",
-    slug: "diesel-2",
+    slug: "diesel-2-industrial",
   },
-  {
-    label: "Flota de transporte pesado",
-    nota: "Motores de autoencendido por compresión y maquinaria estacionaria.",
-    icon: "transporte",
-    slug: "diesel-2",
-  },
+  // Sin «Flota de transporte pesado»: Distrisel no vende a ese segmento.
 ];

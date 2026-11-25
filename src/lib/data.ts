@@ -34,3 +34,4 @@ export * from "./datos/privacidad";
 export * from "./datos/integraciones";
 export * from "./datos/cotizaciones";
 export * from "./datos/avisos";
+export * from "./datos/mesa";

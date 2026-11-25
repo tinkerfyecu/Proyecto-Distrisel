@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getSettings } from "@/lib/db";
 import { hasApiKey } from "@/lib/ai";
 import { estadoIntegraciones } from "@/lib/integraciones";
-import { configuracionMensajeria } from "@/lib/avisos/mensajeria";
+import { configuracionMensajeria, configuracionWhatsappCasos } from "@/lib/avisos/mensajeria";
 import { SectionHeading } from "@/components/ui";
 import {
   CONSERVACION,
@@ -48,6 +48,16 @@ export default function PoliticaDatosPage() {
     ]),
   ];
   const alojamiento = s.alojamiento_datos?.trim() || "un proveedor de servidores en la nube";
+  // Atender por WhatsApp desde la plataforma pasa los mensajes por el proveedor;
+  // los borradores con IA de la mesa de ayuda, por Anthropic. Se dicen solo
+  // mientras están conectados o activados.
+  const whatsappCasos = configuracionWhatsappCasos();
+  const proveedorWhatsapp = whatsappCasos
+    ? whatsappCasos.proveedor === "meta"
+      ? "Meta Platforms, Inc. (WhatsApp)"
+      : "Twilio Inc."
+    : null;
+  const borradoresIA = conIA && s.mesa_ia === "1";
 
   const secciones: { titulo: string; cuerpo: React.ReactNode }[] = [
     {
@@ -141,7 +151,10 @@ export default function PoliticaDatosPage() {
             Las conversaciones con el asistente que no acabaron en un ticket:{" "}
             {CONSERVACION.conversacionesMeses} meses.
           </li>
-          <li>Los mensajes del formulario de contacto ya atendidos: {CONSERVACION.contactoMeses} meses.</li>
+          <li>
+            Los mensajes del formulario de contacto, que atendemos como tickets de soporte, una vez
+            resueltos: {CONSERVACION.contactoMeses} meses.
+          </li>
           <li>
             Las cotizaciones que no terminan en venta: {CONSERVACION.cotizacionSinVentaDias} días
             naturales después de vencer, salvo que tengamos pendiente responderle o una retención
@@ -170,6 +183,10 @@ export default function PoliticaDatosPage() {
             prestarle el servicio que pide (art. 60, núm. 4).
             {proveedoresCodigos.length > 0 &&
               ` Los códigos por SMS o WhatsApp los entrega ${proveedoresCodigos.join(" y ")}, en Estados Unidos: es necesario para darle el acceso que pide a su cotización o a un seguimiento, y solo reciben su número y el código (art. 60, núm. 4).`}
+            {proveedorWhatsapp &&
+              ` Si nos escribe por WhatsApp, su número, su nombre de perfil y sus mensajes nos llegan a través de ${proveedorWhatsapp}, en Estados Unidos, y los atendemos como un ticket de soporte; nuestras respuestas viajan por el mismo camino. Es necesario para atenderle por el canal que usted eligió (art. 60, núm. 4).`}
+            {borradoresIA &&
+              " Para ayudar al equipo de soporte a redactar, una persona de Distrisel puede pedir a la inteligencia artificial de Anthropic PBC, en Estados Unidos, un borrador de respuesta a su ticket. Se le envía el texto del caso sin su nombre, su empresa, su correo, sus teléfonos ni sus números de identificación, y lo que devuelve lo revisa esa persona antes de responderle. Si usted escribió esos datos de otra forma dentro del mensaje, pueden ir en el texto."}
             {conIA &&
               " El asistente virtual puede usar inteligencia artificial de Anthropic PBC, en Estados Unidos, país que no tiene declaración de nivel adecuado de protección: solo le enviamos la conversación si usted lo acepta expresamente en el propio asistente, cada vez, después de explicárselo (art. 60, núm. 2). Si no lo acepta, el asistente le responde con nuestras preguntas frecuentes sin enviar nada fuera."}
           </p>

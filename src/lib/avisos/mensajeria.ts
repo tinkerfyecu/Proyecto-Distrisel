@@ -209,3 +209,155 @@ export function textoCodigo(codigo: string, para: "cotizacion" | "seguimiento", 
   const que = para === "cotizacion" ? "ver su cotización" : "ver el seguimiento del despacho";
   return `Distrisel: su código para ${que} es ${codigo}. Vence en ${minutos} minutos. No lo comparta con nadie.`;
 }
+
+/* ================================================== WhatsApp de los tickets ==
+ *
+ * Responder a un cliente por WhatsApp desde un ticket es otra cosa que mandarle
+ * un código: es texto libre, y WhatsApp solo lo deja enviar dentro de las 24
+ * horas siguientes al último mensaje del cliente (la «ventana de atención»).
+ * Fuera de ella exige una plantilla aprobada, que aquí no se usa: el ejecutivo
+ * escribe desde su propio WhatsApp con el enlace que abre la conversación.
+ *
+ * No hace falta la plantilla de los códigos para esto: basta el número y su
+ * clave. Por eso tiene su propia configuración.
+ */
+
+export type ConfigWhatsappCasos =
+  | { proveedor: "meta"; meta: Pick<ConfigMeta, "url" | "version" | "token" | "numero"> }
+  | { proveedor: "twilio"; twilio: ConfigTwilio };
+
+export function configuracionWhatsappCasos(env: Entorno = process.env): ConfigWhatsappCasos | null {
+  const elegido = (env.WHATSAPP_PROVEEDOR || "").toLowerCase();
+  if (elegido === "meta" && env.META_WHATSAPP_TOKEN && env.META_WHATSAPP_PHONE_NUMBER_ID) {
+    return {
+      proveedor: "meta",
+      meta: {
+        url: (env.META_API_URL || "https://graph.facebook.com").replace(/\/$/, ""),
+        version: env.META_WHATSAPP_VERSION || "v21.0",
+        token: env.META_WHATSAPP_TOKEN,
+        numero: env.META_WHATSAPP_PHONE_NUMBER_ID,
+      },
+    };
+  }
+  const twilio = twilioDe(env);
+  if (elegido === "twilio" && twilio?.remitenteWhatsapp) return { proveedor: "twilio", twilio };
+  return null;
+}
+
+/** Horas que WhatsApp deja escribir texto libre tras el último mensaje del cliente. */
+export const VENTANA_WHATSAPP_HORAS = 24;
+
+/** Un texto libre a un cliente, dentro de la ventana de atención. */
+export function peticionWhatsappTexto(cfg: ConfigWhatsappCasos, datos: { destino: string; texto: string }): Peticion {
+  if (cfg.proveedor === "meta") {
+    const m = cfg.meta;
+    return {
+      url: `${m.url}/${m.version}/${encodeURIComponent(m.numero)}/messages`,
+      method: "POST",
+      headers: { authorization: `Bearer ${m.token}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: datos.destino.replace(/^\+/, ""),
+        type: "text",
+        text: { preview_url: false, body: datos.texto },
+      }),
+    };
+  }
+  const t = cfg.twilio;
+  const campos = new URLSearchParams();
+  campos.set("To", `whatsapp:${datos.destino}`);
+  campos.set("From", `whatsapp:${t.remitenteWhatsapp}`);
+  campos.set("Body", datos.texto);
+  return {
+    url: `${t.url}/2010-04-01/Accounts/${encodeURIComponent(t.cuenta)}/Messages.json`,
+    method: "POST",
+    headers: {
+      authorization: `Basic ${Buffer.from(`${t.cuenta}:${t.clave}`).toString("base64")}`,
+      "content-type": "application/x-www-form-urlencoded",
+    },
+    body: campos.toString(),
+  };
+}
+
+/** El número del mensaje que devuelve cada proveedor, para no registrarlo dos veces. */
+export function idEnviado(proveedor: "meta" | "twilio", respuesta: unknown): string | null {
+  const r = respuesta as { messages?: { id?: string }[]; sid?: string } | null;
+  const id = proveedor === "meta" ? r?.messages?.[0]?.id : r?.sid;
+  return typeof id === "string" && id ? id : null;
+}
+
+/**
+ * El enlace que abre una conversación de WhatsApp con el texto ya escrito, en
+ * el teléfono o el ordenador de quien lo pulsa. Es la salida cuando no hay
+ * proveedor o la ventana se cerró.
+ */
+export function enlaceWhatsapp(e164: string, texto: string): string {
+  return `https://wa.me/${e164.replace(/^\+/, "")}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
+}
+
+/* ------------------------------------------------------------- entrantes -- */
+
+export interface WhatsappEntrante {
+  /** El número de quien escribe, en E.164. */
+  telefono: string;
+  /** El nombre de su perfil de WhatsApp, si lo da. */
+  nombre: string | null;
+  texto: string;
+  /** El número del mensaje en el proveedor: uno repetido se ignora. */
+  id: string;
+}
+
+const TIPO_SIN_TEXTO: Record<string, string> = {
+  image: "[Imagen]",
+  audio: "[Nota de voz]",
+  voice: "[Nota de voz]",
+  video: "[Vídeo]",
+  document: "[Documento]",
+  sticker: "[Sticker]",
+  location: "[Ubicación]",
+  contacts: "[Contacto]",
+};
+
+/**
+ * Los mensajes de un aviso de Meta (webhook de WhatsApp Cloud). Un mismo aviso
+ * puede traer varios, y también estados de entrega, que no son mensajes.
+ * Lo que no es texto se anota por su tipo: el archivo se ve en WhatsApp.
+ */
+export function leerEntrantesMeta(datos: unknown): WhatsappEntrante[] {
+  const salida: WhatsappEntrante[] = [];
+  const entradas = (datos as { entry?: unknown[] })?.entry;
+  if (!Array.isArray(entradas)) return salida;
+  for (const entrada of entradas) {
+    for (const cambio of ((entrada as { changes?: unknown[] }).changes ?? []) as { value?: Record<string, unknown> }[]) {
+      const valor = cambio.value ?? {};
+      const contactos = (valor.contacts ?? []) as { wa_id?: string; profile?: { name?: string } }[];
+      for (const m of (valor.messages ?? []) as Record<string, unknown>[]) {
+        const de = String(m.from ?? "");
+        const id = String(m.id ?? "");
+        if (!/^\d{8,15}$/.test(de) || !id) continue;
+        const tipo = String(m.type ?? "");
+        const texto =
+          tipo === "text"
+            ? String((m.text as { body?: string } | undefined)?.body ?? "")
+            : tipo === "button"
+              ? String((m.button as { text?: string } | undefined)?.text ?? "")
+              : TIPO_SIN_TEXTO[tipo] ?? `[Mensaje de tipo ${tipo || "desconocido"}]`;
+        const perfil = contactos.find((c) => c.wa_id === de)?.profile?.name ?? null;
+        salida.push({ telefono: `+${de}`, nombre: perfil ? perfil.slice(0, 120) : null, texto: texto.slice(0, 4000), id });
+      }
+    }
+  }
+  return salida;
+}
+
+/** Un mensaje que Twilio reenvía como formulario. */
+export function leerEntranteTwilio(campos: URLSearchParams): WhatsappEntrante | null {
+  const de = (campos.get("From") ?? "").replace(/^whatsapp:/, "");
+  const id = campos.get("MessageSid") ?? "";
+  if (!/^\+\d{8,15}$/.test(de) || !id) return null;
+  const adjuntos = Number(campos.get("NumMedia") ?? "0");
+  const texto = (campos.get("Body") ?? "").trim() || (adjuntos > 0 ? "[Archivo adjunto]" : "");
+  const nombre = campos.get("ProfileName");
+  return { telefono: de, nombre: nombre ? nombre.slice(0, 120) : null, texto: texto.slice(0, 4000), id };
+}

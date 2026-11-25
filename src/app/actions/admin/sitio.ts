@@ -3,27 +3,12 @@
 import { exigirIdentidadReciente } from "@/lib/identidad";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { audit, db, setSetting } from "@/lib/db";
+import { audit, setSetting } from "@/lib/db";
 import { requireRole } from "@/lib/auth";
 import { borrarFotoEquipo, guardarFotoEquipo } from "@/lib/data";
 import { tipoDeImagen } from "@/lib/imagen";
 import { EQUIPOS } from "@/lib/equipos";
 import type { AdminState } from "./estado";
-
-/* ---------------------------------------------------------- mensajes ----- */
-
-export async function toggleContactHandledAction(formData: FormData) {
-  await requireRole("admin");
-  const messageId = Number(formData.get("messageId"));
-  if (!Number.isInteger(messageId)) return;
-
-  db.prepare(
-    "UPDATE contact_messages SET handled = CASE handled WHEN 1 THEN 0 ELSE 1 END WHERE id = ?",
-  ).run(messageId);
-
-  revalidatePath("/admin/mensajes");
-  revalidatePath("/admin");
-}
 
 /* ----------------------------------------------------------- ajustes ----- */
 
@@ -62,6 +47,7 @@ const TOGGLE_KEYS = [
   "registration_open",
   "maintenance_mode",
   "seguimiento_pin_obligatorio",
+  "mesa_ia",
 ] as const;
 
 export async function saveSettingsAction(

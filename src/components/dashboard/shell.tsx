@@ -7,6 +7,7 @@ import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/ui";
 import { AvisoInactividad } from "@/components/aviso-inactividad";
+import { CampanaAvisos } from "@/components/avisos/campana";
 import { Icon, type IconName } from "./icons";
 import { logoutAction } from "@/app/actions/auth";
 import { ROLE_LABEL, type PublicUser } from "@/lib/types";
@@ -30,6 +31,7 @@ export function DashboardShell({
   nav,
   inactividadSegundos,
   avisoSegundoFactor,
+  campana,
   children,
 }: {
   user: PublicUser;
@@ -39,6 +41,8 @@ export function DashboardShell({
   inactividadSegundos: number;
   /** Recordatorio del segundo factor mientras quede plazo; null si no toca. */
   avisoSegundoFactor?: { destino: string; dias: number } | null;
+  /** Avisos sin leer al pintar, y la página con todos. La campana se actualiza sola después. */
+  campana?: { sinLeer: number; todos: string };
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -210,13 +214,15 @@ export function DashboardShell({
             </svg>
           </button>
           <Logo compact />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            {campana && <CampanaAvisos inicial={campana.sinLeer} todos={campana.todos} />}
             <ThemeToggle />
           </div>
         </header>
 
         {/* Barra superior en escritorio */}
         <div className="sticky top-0 z-30 hidden h-16 items-center justify-end gap-2 border-b border-border-base bg-bg-elevated px-6 lg:flex">
+          {campana && <CampanaAvisos inicial={campana.sinLeer} todos={campana.todos} />}
           <ThemeToggle />
         </div>
 

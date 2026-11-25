@@ -4,7 +4,6 @@ import {
   adminStats,
   estadoBitacora,
   listAudit,
-  listContactMessages,
   listTickets,
   ticketsByStatus,
 } from "@/lib/data";
@@ -27,9 +26,8 @@ export default async function AdminPage() {
   const settings = getSettings();
   const byStatus = ticketsByStatus();
   const recentTickets = listTickets({ status: "activos" }).slice(0, 6);
-  const contacts = listContactMessages()
-    .filter((c) => !c.handled)
-    .slice(0, 4);
+  // Los mensajes de la web son tickets del canal «contacto»; aquí, los abiertos.
+  const contacts = listTickets({ canal: "contacto", status: "activos" }).slice(0, 4);
   const activity = listAudit(8);
 
   const totalTickets = byStatus.reduce((sum, r) => sum + r.n, 0);
@@ -175,34 +173,35 @@ export default async function AdminPage() {
         </Card>
 
         <div className="space-y-6">
-          {/* Mensajes web sin atender */}
+          {/* Mensajes de la web: tickets del canal «Web» abiertos */}
           <Card className="p-6">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold">Mensajes sin atender</h2>
+              <h2 className="text-lg font-bold">Mensajes de la web abiertos</h2>
               <Link
-                href="/admin/mensajes"
+                href="/portal/tickets?canal=contacto&filtro=activos"
                 className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400"
               >
                 Ver todos
               </Link>
             </div>
             {contacts.length === 0 ? (
-              <EmptyState title="Bandeja al día" description="No hay mensajes pendientes." />
+              <EmptyState title="Al día" description="No hay mensajes de la web abiertos." />
             ) : (
               <ul className="space-y-2.5">
                 {contacts.map((c) => (
-                  <li
-                    key={c.id}
-                    className="rounded-lg border border-border-base p-3"
-                  >
-                    <p className="text-sm font-medium">{c.name}</p>
-                    <p className="text-xs text-fg-subtle">
-                      {c.company ? `${c.company} · ` : ""}
-                      {relativeTime(c.created_at)}
-                    </p>
-                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-fg-muted">
-                      {c.message}
-                    </p>
+                  <li key={c.id}>
+                    <Link
+                      href={`/portal/tickets/${c.id}`}
+                      className="block rounded-lg border border-border-base p-3 transition hover:bg-surface-muted"
+                      data-mensaje-web={c.code}
+                    >
+                      <p className="text-sm font-medium">{c.requester_name}</p>
+                      <p className="text-xs text-fg-subtle">
+                        {c.code} · {c.requester_company ? `${c.requester_company} · ` : ""}
+                        {relativeTime(c.created_at)}
+                      </p>
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-fg-muted">{c.subject}</p>
+                    </Link>
                   </li>
                 ))}
               </ul>

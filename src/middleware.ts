@@ -187,7 +187,10 @@ export const config = {
   matcher: [
     // Todo el sitio salvo los recursos estáticos, las fotografías de equipos y
     // la API: solo interesan las peticiones que representan a una persona
-    // mirando una página.
-    "/((?!_next/static|_next/image|api/|equipos/|favicon\\.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml|webmanifest|woff2?)$).*)",
+    // mirando una página. Los PDF —las hojas de seguridad— tampoco: la política
+    // de contenido de las páginas lleva `object-src 'none'`, y con ella el
+    // visor de PDF de Chrome deja la hoja en blanco. Siguen llevando las
+    // cabeceras de next.config (nosniff, HSTS…).
+    "/((?!_next/static|_next/image|api/|equipos/|favicon\\.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico|txt|xml|webmanifest|woff2?|pdf)$).*)",
   ],
 };

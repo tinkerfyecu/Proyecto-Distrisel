@@ -120,7 +120,7 @@ window.claude = {
         if (opts.onText) opts.onText({ text: texto, delta: texto });
         return { text: texto, truncated: false };
       }
-      const texto = "Para una caldera industrial se usan Diesel 2 y Fuel Oil No. 4.";
+      const texto = "Para una caldera industrial se usan Diesel 2 y Fuel Oil.";
       if (opts.onText) opts.onText({ text: texto, delta: texto });
       return { text: texto, truncated: false };
     };
@@ -203,9 +203,42 @@ async function camposDistintos(pg, rutas, ir) {
 /* --------------------------------------------------------------- público -- */
 console.log("\nSitio público");
 await irA("/");
-ok((await texto()).includes("Combustible para la industria"), "el lema aparece en la portada");
+ok((await texto()).includes("Combustible para el sector industrial y naviero nacional del Ecuador"), "el lema aparece en la portada");
+ok((await texto()).includes("Distribuimos Diesel, Biocombustibles y sus mezclas, Gasolinas, Crudo Reducido (residuo) y Fuel Oil"),
+   "la entrada nombra las familias que vende Distrisel, como pidió");
 ok(await p.locator("svg[aria-label*='Buque tanque']").count() > 0, "la ilustración del puerto se dibuja");
 ok((await texto()).includes("Diesel 2"), "el catálogo lista Diesel 2");
+// El catálogo de la portada son dos tarjetas, una por sector, con su dibujo y
+// sus productos; la tarjeta entera lleva a su sección del catálogo.
+const sectoresPortada = p.locator("[data-sector-portada]");
+ok(JSON.stringify(await sectoresPortada.locator("h3").allInnerTexts()) === JSON.stringify(["Sector industrial", "Sector naviero"])
+   && await sectoresPortada.locator("svg").count() === 2 && await p.locator("[data-tarjeta-destacada]").count() === 0,
+   "la portada muestra dos tarjetas ilustradas, una por sector, en lugar de las tres de antes");
+ok(await p.locator("[data-sector-portada='industrial'] .insignia.i-idle").count() === 6
+   && await p.locator("[data-sector-portada='naviero'] .insignia.i-idle").count() === 4,
+   "cada tarjeta nombra todos los productos de su sector");
+// Las ilustraciones de los equipos se amplían y se desplazan un poco en cada
+// tarjeta; sin recortarlas, el borde de abajo se salía del marco —una franja de
+// otro tono— y tapaba el texto de la tarjeta.
+const escenasDesbordadas = await p.evaluate(() => [...document.querySelectorAll(".equipo")].filter((tarjeta) => {
+  const marco = tarjeta.querySelector(".equipo-arte");
+  if (!marco || !marco.querySelector("svg")) return false;
+  tarjeta.scrollIntoView({ block: "center", behavior: "instant" });
+  const r = marco.getBoundingClientRect();
+  const debajo = document.elementFromPoint(r.left + r.width / 2, r.bottom + 6);
+  return Boolean(debajo && debajo.closest(".equipo-arte"));
+}).length);
+ok(escenasDesbordadas === 0, `ninguna ilustración de los equipos se sale de su marco (${escenasDesbordadas})`);
+await p.click("[data-sector-portada='naviero']");
+await p.waitForTimeout(250);
+const seccionNaviera = await p.evaluate(() => {
+  const s = document.getElementById("naviero");
+  return s ? { arriba: s.getBoundingClientRect().top, alto: innerHeight } : null;
+});
+ok((await p.locator("h1").first().innerText()) === "Nuestros productos" && seccionNaviera
+   && seccionNaviera.arriba >= -5 && seccionNaviera.arriba < seccionNaviera.alto / 3,
+   `pulsar la tarjeta del sector naviero lleva al catálogo, a su sección (a ${seccionNaviera ? Math.round(seccionNaviera.arriba) : "—"} px)`);
+await irA("/");
 
 const fondoClaro = await p.evaluate(() => getComputedStyle(document.body).backgroundColor);
 ok(fondoClaro === "rgb(247, 249, 252)", `fondo claro correcto (${fondoClaro})`);
@@ -218,6 +251,33 @@ await p.emulateMedia({ colorScheme: "light" });
 
 await irA("/productos/fuel-oil");
 ok((await texto()).includes("4000 – 5000 s Redwood"), "la ficha técnica del Fuel Oil se muestra");
+
+/* ------------------------------------- la revisión de contenido (nov. 2026) -- */
+console.log("\nEl catálogo por sectores, con sus hojas de seguridad");
+await irA("/productos");
+const porSector = async (clave) =>
+  p.locator(`[data-sector-catalogo='${clave}'] [data-producto-catalogo] h3`).allInnerTexts();
+ok(JSON.stringify(await porSector("industrial")) === JSON.stringify([
+  "Diesel 2 Industrial", "Diesel 2 Camaronero", "Diesel Premium Industrial",
+  "Gasolina Extra con Etanol Industrial y Camaronero", "Fuel Oil", "Diesel Premium Camaronero",
+]), "el sector industrial lista sus seis productos");
+ok(JSON.stringify(await porSector("naviero")) === JSON.stringify([
+  "Diesel 2 Nacional", "Diesel Premium Marino o Nacional", "Diesel 2 Pesquero", "Diesel 2 Atunero",
+]), "el sector naviero, sus cuatro");
+const hojas = await p.locator("[data-hoja-seguridad]").evaluateAll((as) => as.map((a) => a.href));
+ok(hojas.length === 9 && hojas.every((h) => h.startsWith("https://eppetroecuadorenlinea.eppetroecuador.ec/") && h.endsWith(".pdf")),
+   "nueve productos enlazan su hoja de seguridad de EP PETROECUADOR");
+ok(await p.locator("[data-producto-catalogo='fuel-oil'] [data-sin-hoja]").count() === 1,
+   "el Fuel Oil, que no tiene hoja publicada, dice que se pide");
+const catalogo = await texto();
+ok(!/destilado|marine diesel|mdo2|fuel oil no\.? ?4/i.test(catalogo), "sin «destilado», «MDO2» ni «No. 4» en el catálogo");
+await irA("/productos/diesel-2-nacional");
+ok(await p.locator("[data-hoja-ficha='si'] a[href$='.pdf']").count() === 1 && (await texto()).includes("Sector naviero"),
+   "la ficha enseña su hoja de seguridad y su sector");
+ok(!/destilado marino|marine diesel oil/i.test(await texto()), "la ficha naviera ya no dice «destilado marino» ni «Marine Diesel Oil»");
+await irA("/productos/mdo2-nacional");
+// El título, no el texto entero: el pie nombra todos los productos en cualquier página.
+ok((await p.locator("main h1, #app h1").first().innerText()).trim() === "Diesel 2 Nacional", "la dirección vieja lleva a la ficha nueva");
 await irA("/faq");
 ok((await texto()).includes("¿Cómo puedo convertirme en cliente de Distrisel?"), "las preguntas frecuentes cargan");
 ok((await texto()).includes("código de consumo"), "la primera respuesta de cada bloque se ve sin desplegar");
@@ -241,7 +301,8 @@ const caldera = equipos.filter({ hasText: "Calderas de vapor" }).first();
 ok(await caldera.count() > 0, "la caldera está entre los equipos");
 ok(await caldera.getAttribute("data-ruta") === "/productos/fuel-oil",
    "y lleva al Fuel Oil, igual que recomienda el asistente");
-ok((await caldera.innerText()).includes("Fuel Oil No. 4"), "la tarjeta nombra el producto");
+ok(/Fuel Oil/.test(await caldera.innerText()) && !/No\. 4/.test(await caldera.innerText()), "la tarjeta nombra el producto, sin «No. 4»");
+ok(await equipos.filter({ hasText: "transporte pesado" }).count() === 0, "ya no hay tarjeta de flota de transporte pesado");
 
 await caldera.click();
 await p.waitForTimeout(200);
@@ -371,7 +432,7 @@ ok(!(await p.content()).includes("claude.use"),
 await p.fill("#chat-texto", "Tengo una caldera industrial, ¿qué me conviene?");
 await p.press("#chat-texto", "Enter");
 await p.waitForTimeout(400);
-ok((await p.innerText(".chat-log")).includes("Fuel Oil No. 4"),
+ok((await p.innerText(".chat-log")).includes("Para ese uso lo habitual es Fuel Oil"),
    "recomienda el producto adecuado al equipo que le describen");
 
 await p.fill("#chat-texto", "¿Cómo me hago cliente?");
@@ -379,6 +440,16 @@ await p.press("#chat-texto", "Enter");
 await p.waitForTimeout(400);
 ok(/oficio|documentaci/i.test(await p.innerText(".chat-log")),
    "responde las preguntas frecuentes");
+// Y como la pregunta es cómo hacerse cliente, termina preguntando si quiere
+// solicitarlo, con los dos botones debajo.
+ok((await p.locator(".chat-log .burbuja.bot").last().innerText()).trim().endsWith("¿Le gustaría solicitar su cuenta de cliente de Distrisel?")
+   && await p.locator("[data-oferta-cuenta] [data-accion='chat-ser-cliente']").count() === 1
+   && await p.locator("[data-oferta-cuenta] [data-accion='chat-no-cliente']").count() === 1,
+   "al final pregunta si quiere solicitar su cuenta de cliente, con «Sí» y «Ahora no»");
+await p.click("[data-accion='chat-no-cliente']", { timeout: 3000 }).catch(() => {});
+await p.waitForTimeout(150);
+ok(await p.locator("[data-oferta-cuenta]").count() === 0 && /Cuando quiera hacerlo/.test(await p.locator(".chat-log .burbuja.bot").last().innerText()),
+   "«Ahora no» retira la pregunta y deja dicho dónde hacerlo después");
 
 // Solo el negocio: lo ajeno y los intentos de cambiarle las reglas se
 // contestan con las mismas barreras que la plataforma.
@@ -426,6 +497,18 @@ ok(guardado?.invitado === "Ricardo Mendoza", `guarda el nombre del visitante (${
 ok(guardado?.origen === "chatbot", `marca el origen como el asistente (${guardado?.origen})`);
 ok(/caldera/i.test(guardado?.cuerpo || ""), "adjunta la transcripción de la conversación");
 
+// «Sí, quiero ser cliente» lleva al contacto con el mensaje ya escrito: la
+// demostración no tiene formulario de registro.
+await p.fill("#chat-texto", "Quisiera hacerme cliente");
+await p.press("#chat-texto", "Enter");
+await p.waitForTimeout(400);
+await p.click("[data-accion='chat-ser-cliente']", { timeout: 3000 }).catch(() => {});
+await p.waitForTimeout(250);
+ok((await p.locator("h1").first().innerText()) === "Hablemos de su operación"
+   && await p.inputValue("#c-msj").catch(() => "") === "Quisiera solicitar mi cuenta de cliente de Distrisel."
+   && await p.locator(".chat-panel").count() === 0,
+   "«Sí, quiero ser cliente» cierra el asistente y abre el contacto con la solicitud ya escrita");
+
 await p.keyboard.press("Escape");
 
 /* ------------------------------------------------------------- clientes -- */
@@ -434,6 +517,18 @@ await irA("/ingresar");
 await entrarEnDemo(p, "cliente@navieraguayas.com");
 ok((await texto()).includes("Mis solicitudes"), "el cliente entra a su panel");
 ok((await texto()).includes("Naviera Guayas"), "el panel muestra su empresa");
+// A quien ya entró no se le invita a hacerse cliente: ya tiene cuenta.
+await p.click("[data-accion='chat-abrir']");
+await p.fill("#chat-texto", "¿Cómo me hago cliente?");
+await p.press("#chat-texto", "Enter");
+await p.waitForTimeout(400);
+// Solo la última respuesta: la conversación de cuando aún no había entrado,
+// con su invitación, sigue en el registro.
+const respuestaAlCliente = await p.locator(".chat-log .burbuja.bot").last().innerText();
+ok(/oficio|documentaci/i.test(respuestaAlCliente) && !respuestaAlCliente.includes("¿Le gustaría solicitar su cuenta")
+   && await p.locator("[data-oferta-cuenta]").count() === 0,
+   "a un cliente que ya entró se le contesta, sin invitarle a hacerse cliente");
+await p.click("[data-accion='chat-cerrar']");
 
 await p.click('.lateral a:text-is("Preferencias")');
 await p.waitForTimeout(160);
@@ -859,11 +954,106 @@ await irA("/portal/tickets/" + codigoTicket);
 await p.click("[data-accion='tomar-ticket']");
 await p.waitForTimeout(200);
 ok((await texto()).includes("Ana Vera"), "tomar el caso lo asigna a la empleada");
-await p.fill("textarea[name=body]", "Nota interna: pedir el certificado al laboratorio.");
-await p.check("#r-interna");
-await p.click("form[data-accion='responder-ticket'] button[type=submit]");
+await p.click('[data-pestana="interna"]');
+await p.fill("textarea[data-borrador]", "Pedir el certificado al laboratorio.");
+await p.click("[data-enviar]");
 await p.waitForTimeout(220);
-ok((await texto()).includes("Nota interna"), "la nota interna se guarda y se marca");
+ok(await p.evaluate((c) => E.ticket_messages.some((m) => m.ticket === c && m.internal && m.body.startsWith("Pedir el certificado")), codigoTicket)
+   && (await p.locator('[data-mensaje="interna"]').last().innerText()).includes("Nota interna"),
+   "la pestaña «Nota interna» guarda una nota que se ve como tal");
+
+/* ------------------------------------------------------ mesa de ayuda --- */
+console.log("\nMesa de ayuda");
+const pestanas = (await p.locator("[data-pestana]").allInnerTexts()).map((t) => t.trim());
+ok(JSON.stringify(pestanas) === JSON.stringify(["Respuesta al cliente", "WhatsApp", "Nota interna"])
+   && !/no la ve|no la verá/.test(await texto()),
+   "el redactor tiene tres pestañas —Respuesta al cliente, WhatsApp, Nota interna— y la nota se llama solo así");
+
+await irA("/portal/tickets/TK-2026-0006");
+ok(await p.locator('[data-pestana="whatsapp"]').getAttribute("aria-selected") === "true"
+   && await p.locator('[data-mensaje="whatsapp_cliente"]').count() === 2,
+   "un WhatsApp se abre en su pestaña, con los mensajes en verde");
+const mensajesHector = () => p.evaluate(() => E.ticket_messages.filter((m) => m.ticket === "TK-2026-0006").length);
+const antesHector = await mensajesHector();
+await p.click("[data-sugerir]");
+await p.waitForTimeout(150);
+const sugeridas = await p.locator("[data-sugerencia]").allInnerTexts();
+ok(sugeridas.some((t) => /TK-2026-0003/.test(t) && /Héctor/.test(t)) && !sugeridas.some((t) => /Ricardo/.test(t))
+   && /no se envía nada hasta que pulse enviar/.test(await p.locator("[data-sugerencias]").innerText()),
+   "«Sugerir respuesta» propone lo que se le respondió a otro cliente con la misma duda, con el nombre de este, y dice que no se envía sola");
+await p.locator("[data-sugerencias] [data-usar]").first().click();
+await p.waitForTimeout(120);
+ok((await p.inputValue("textarea[data-borrador]")).startsWith("Estimado Héctor") && await mensajesHector() === antesHector,
+   "«Usar esta respuesta» la deja en el borrador, sin enviar nada");
+await p.fill("textarea[data-borrador]", "Hola Héctor, sí despachamos en Manta.");
+const enlaceWa = await p.locator("[data-abrir-whatsapp]").getAttribute("href");
+ok(enlaceWa.startsWith("https://wa.me/593991234567?text="), "WhatsApp, sin proveedor en la demostración, se abre en el teléfono del ejecutivo para ese número");
+const ventana = p.context().waitForEvent("page", { timeout: 4000 }).catch(() => null);
+await p.click("[data-abrir-whatsapp]");
+const abierta = await ventana;
+if (abierta) await abierta.close().catch(() => {});
+await p.waitForTimeout(200);
+ok(await p.evaluate(() => E.ticket_messages.some((m) => m.ticket === "TK-2026-0006" && m.via === "whatsapp_manual" && m.body === "Hola Héctor, sí despachamos en Manta.")),
+   "y queda registrado en el hilo como enviado desde su teléfono");
+
+await irA("/portal/tickets/TK-2026-0002");
+await p.click("[data-abrir-predefinidas]");
+await p.fill("[data-buscar-predefinida]", "compro");
+await p.waitForTimeout(150);
+await p.locator("[data-predefinidas] [data-predefinida]").first().click();
+await p.waitForTimeout(120);
+ok((await p.inputValue("textarea[data-borrador]")).startsWith("Estimado Jorge, lamentamos el inconveniente con el comprobante"),
+   "una respuesta predefinida se busca y llega con el nombre del cliente");
+const usosAntes = await p.evaluate(() => E.predefinidas.find((x) => x.titulo === "Comprobante electrónico").usos);
+await p.selectOption('select[name="despues"]', "esperando_cliente");
+await p.click("[data-enviar]");
+await p.waitForTimeout(200);
+ok(await p.evaluate(() => E.tickets.find((t) => t.code === "TK-2026-0002").status) === "esperando_cliente"
+   && await p.evaluate(() => E.predefinidas.find((x) => x.titulo === "Comprobante electrónico").usos) === usosAntes + 1,
+   "al enviarla cuenta como usada, y «Después de enviar» deja el ticket esperando al cliente");
+ok(await p.evaluate(() => E.notificaciones.some((a) => a.user_id === "u-jorge" && a.evento === "ticket_respuesta" && a.enlace === "/cuenta/tickets/TK-2026-0002")),
+   "al cliente le llega un aviso a su campana");
+
+// La campana
+const sinLeerAna = () => p.evaluate(() => E.notificaciones.filter((a) => a.user_id === "u-ana" && !a.leida).length);
+ok(Number(await p.locator("[data-campana] [data-sin-leer]").getAttribute("data-sin-leer")) === await sinLeerAna(),
+   "la campana, arriba a la derecha, cuenta los avisos sin leer");
+await irA("/portal/tickets");
+await p.click("[data-accion='simular-whatsapp']");
+await p.waitForTimeout(150);
+ok(await p.evaluate(() => E.tickets.some((t) => t.canal === "whatsapp" && t.guest_name === "Lucía Andrade")),
+   "un WhatsApp entrante abre un ticket del canal WhatsApp");
+await p.click("[data-campana]");
+await p.waitForTimeout(150);
+ok(/Nuevo WhatsApp de Lucía Andrade sin atender/.test(await p.locator("[data-campana-panel]").innerText()),
+   "y avisa en la campana");
+const pendienteWa = Number((await p.locator('[data-pendiente="whatsapp"]').innerText()).match(/\d+$/)?.[0]);
+await p.click('[data-pendiente="whatsapp"]');
+await p.waitForTimeout(200);
+ok(pendienteWa >= 1 && await p.locator("table tbody tr").count() === pendienteWa,
+   `«WhatsApp sin atender» lleva a una lista que suma lo mismo (${pendienteWa})`);
+await p.click("[data-campana]");
+await p.waitForTimeout(150);
+const antesLeer = await sinLeerAna();
+await p.locator('[data-campana-panel] [data-aviso-reciente][data-leido="no"]').first().click();
+await p.waitForTimeout(200);
+ok(await sinLeerAna() === antesLeer - 1 && /^\/portal\/tickets\/TK-/.test(await p.evaluate(() => RUTA)),
+   "pulsar un aviso lo marca leído y lleva a su ticket");
+
+await irA("/portal/respuestas");
+await p.fill('[data-formulario-predefinida="nueva"] input[name="titulo"]', "Horario de despacho en Manta");
+await p.fill('[data-formulario-predefinida="nueva"] textarea[name="cuerpo"]', "Estimado {nombre}, en Manta despachamos de lunes a sábado.");
+await p.click('[data-formulario-predefinida="nueva"] button[type="submit"]');
+await p.waitForTimeout(150);
+await irA("/portal/tickets/TK-2026-0006");
+await p.click("[data-abrir-predefinidas]");
+await p.waitForTimeout(120);
+ok(await p.locator("[data-predefinidas] [data-predefinida]", { hasText: "Horario de despacho en Manta" }).count() === 1,
+   "una respuesta creada en «Respuestas» aparece al responder");
+await p.click("[data-abrir-predefinidas]");
+await irA("/portal/tickets");
+await p.click("[data-accion='limpiar-filtros']");
+await p.waitForTimeout(120);
 
 await irA("/portal/solicitudes");
 ok((await texto()).includes("SC-2026-0003"), "las solicitudes de todos los clientes se listan");
@@ -875,11 +1065,14 @@ const baldosas = p.locator("a.baldosa-enlace");
 ok(await baldosas.count() === 5, `las cinco cifras del portal son enlaces (${await baldosas.count()})`);
 
 const sinAsignar = baldosas.filter({ hasText: "Sin asignar" });
+// El puntero puede haber quedado encima de la baldosa tras el último clic.
+await p.mouse.move(0, 0);
+await p.waitForTimeout(250);
 const bordeAntes = await sinAsignar.evaluate((el) => getComputedStyle(el).boxShadow);
 await sinAsignar.hover();
 await p.waitForTimeout(250);
 const bordeEncima = await sinAsignar.evaluate((el) => getComputedStyle(el).boxShadow);
-ok(bordeAntes === "none" && bordeEncima !== "none", "al pasar por encima se dibuja el contorno");
+ok(bordeAntes === "none" && bordeEncima !== "none", `al pasar por encima se dibuja el contorno (${bordeAntes} → ${bordeEncima})`);
 await p.mouse.move(0, 0);
 
 /** Pulsa la baldosa y cuenta las filas de la lista a la que lleva. */
@@ -969,7 +1162,7 @@ const neg = await texto();
 ok(/Analítica del negocio/.test(neg), "el panel de negocio carga");
 ok(/Ventas cerradas/.test(neg) && /Volumen despachado/.test(neg), "muestra facturación y volumen");
 ok(/Venta media/.test(neg) && /Cotizaciones que cierran/.test(neg), "muestra venta media y tasa de cierre");
-ok(/Fuel Oil No\. 4/.test(neg), "reparte las ventas por producto");
+ok(/Fuel Oil/.test(neg) && /Diesel 2 Nacional/.test(neg), "reparte las ventas por producto");
 ok(/WhatsApp|Teléfono/.test(neg), "reparte los pedidos por canal");
 ok(/Recibidas[\s\S]*Entregadas/.test(neg), "dibuja el embudo del pedido al despacho");
 ok(/Cementos del Litoral|Naviera Guayas/.test(neg), "lista los mejores clientes");
@@ -1024,13 +1217,13 @@ ok(/modo b[áa]sico/i.test(await texto()),
    "el panel dice con qué motor responde el asistente");
 
 await irA("/admin/productos");
-await p.click("[data-accion='editar-producto'][data-id='diesel-2']");
+await p.click("[data-accion='editar-producto'][data-id='diesel-2-industrial']");
 await p.waitForTimeout(150);
-await p.fill("#e-lema", "Destilado medio para industria, mar y generación");
+await p.fill("#e-lema", "Diesel para la industria y la generación");
 await p.click("form[data-accion='guardar-producto'] button[type=submit]");
 await p.waitForTimeout(250);
-await irA("/productos/diesel-2");
-ok((await texto()).includes("Destilado medio para industria, mar y generación"),
+await irA("/productos/diesel-2-industrial");
+ok((await texto()).includes("Diesel para la industria y la generación"),
    "editar un producto cambia la ficha pública al instante");
 
 await irA("/admin/faqs");
@@ -1054,11 +1247,16 @@ ok((await texto()).includes("098 000 1122"), "los ajustes cambian los datos de c
 await irA("/contacto");
 await p.fill("#c-nombre", "Elena Ríos");
 await p.fill("#c-correo", "erios@astilleronaval.ec");
-await p.fill("#c-msj", "Necesitamos MDO2 para dos remolcadores.");
+await p.fill("#c-msj", "Necesitamos diesel naviero para dos remolcadores.");
 await p.click("form[data-accion='contacto'] button[type=submit]");
 await p.waitForTimeout(220);
+ok(await p.evaluate(() => E.tickets.some((t) => t.canal === "contacto" && t.guest_name === "Elena Ríos")),
+   "el formulario de contacto abre un ticket del canal Web");
+ok(await p.locator(".lateral a", { hasText: "Mensajes web" }).count() === 0, "«Mensajes web» ya no está en el menú");
 await irA("/admin/mensajes");
-ok((await texto()).includes("Elena Ríos"), "el formulario de contacto llega a administración");
+ok(await p.evaluate(() => RUTA) === "/portal/tickets" && (await texto()).includes("Elena Ríos")
+   && await p.locator("table tbody tr").count() === await p.evaluate(() => E.tickets.filter((t) => t.canal === "contacto").length),
+   "y su dirección lleva a los tickets del canal Web");
 
 await irA("/admin/conversaciones");
 ok((await texto()).includes("Derivó a"), "la conversación del asistente queda registrada con su ticket");
@@ -1129,7 +1327,7 @@ for (const [etiqueta, marca] of [
   ["Nosotros", "Nuestros valores"],
   ["Preguntas frecuentes", "¿Cómo puedo convertirme en cliente de Distrisel?"],
   ["Contacto", "Hablemos de su operación"],
-  ["Inicio", "Combustible para la industria"],
+  ["Inicio", "Combustible para el sector industrial y naviero"],
 ]) {
   await p.click(`header .nav a:text-is("${etiqueta}")`);
   await p.waitForTimeout(150);
@@ -1137,7 +1335,7 @@ for (const [etiqueta, marca] of [
 }
 await p.click("header .marca");
 await p.waitForTimeout(150);
-ok((await texto()).includes("Combustible para la industria"), "el logotipo vuelve al inicio");
+ok((await texto()).includes("Combustible para el sector industrial y naviero"), "el logotipo vuelve al inicio");
 
 await p.setViewportSize({ width: 390, height: 780 });
 await p.waitForTimeout(120);
@@ -1208,8 +1406,8 @@ await p.waitForTimeout(150);
 ok(await p.locator(".reinicio-confirma").count() > 0, "reiniciar pide confirmación en la propia página");
 await p.click("[data-accion='reiniciar-confirmar']");
 await p.waitForTimeout(250);
-await irA("/productos/diesel-2");
-ok((await texto()).includes("El destilado medio de mayor demanda"),
+await irA("/productos/diesel-2-industrial");
+ok((await texto()).includes("Producto de mayor demanda del sector industrial y naviero"),
    "reiniciar devuelve los datos originales y cierra la sesión");
 
 await p.setViewportSize({ width: 390, height: 780 });
@@ -1280,7 +1478,7 @@ ok(await pa.locator('[data-accion="salir"]').count() > 0,
    "y sigue entrando después de reiniciar la demostración");
 const camposPersonal = await camposDistintos(pa,
   ["/portal/tickets", "/portal/solicitudes", "/portal/venta", "/portal/clientes", "/admin/usuarios",
-   "/admin/productos", "/admin/faqs", "/admin/ajustes", "/admin/mensajes", "/seguridad"], (r) => irAEn(pa, r));
+   "/admin/productos", "/admin/faqs", "/admin/ajustes", "/portal/respuestas", "/portal/tickets/TK-2026-0002", "/seguridad"], (r) => irAEn(pa, r));
 ok(camposPersonal.total >= 15 && camposPersonal.distintos.length === 0,
    `los ${camposPersonal.total} campos del portal y de administración tienen un solo formato` +
    (camposPersonal.distintos.length ? ` — distintos: ${camposPersonal.distintos.slice(0, 4).join(" | ")}` : ""));

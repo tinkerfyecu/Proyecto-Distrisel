@@ -164,7 +164,9 @@ ok(medida.w === 1200 && medida.h === 675, `recortada a la medida de la tarjeta (
 
 // Y se ve en la portada, sin recompilar nada.
 await p.goto(BASE + "/", { waitUntil: "load" });
-const tarjetaSinFoto = p.locator(`a[href="/productos/fuel-oil"]:has-text("Sector industrial")`);
+// Por el título del equipo: la tarjeta ilustrada del Fuel Oil, más arriba, también
+// enlaza ahí y también dice «Sector industrial» (es su sector).
+const tarjetaSinFoto = p.locator(`a[href="/productos/fuel-oil"]:has(h3:text-is("Sector industrial"))`);
 ok(await tarjetaSinFoto.locator("img").count() === 1, "la portada ya la muestra");
 const src = await tarjetaSinFoto.locator("img").getAttribute("src");
 ok((src || "").startsWith(`/equipos/${CLAVE}?v=`),

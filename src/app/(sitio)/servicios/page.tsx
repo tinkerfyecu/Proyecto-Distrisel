@@ -22,7 +22,7 @@ const SERVICIOS = [
   },
   {
     title: "Venta de combustible",
-    lead: "Diesel 2, Fuel Oil No. 4 y MDO2 Nacional bajo cupo asignado.",
+    lead: "Combustibles para el sector industrial y naviero, bajo cupo asignado.",
     points: [
       "Cotización por volumen y modalidad de entrega.",
       "Despacho a planta mediante autotanque o abastecimiento a costado de buque.",

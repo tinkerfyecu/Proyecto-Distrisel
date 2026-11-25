@@ -430,6 +430,73 @@ details.faq .r { padding-bottom: 1rem; color: var(--fg-muted); max-width: 68ch; 
 .msj .meta { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; font-size: .78rem; color: var(--fg-muted); margin-bottom: .35rem; }
 .msj .meta b { color: var(--fg); font-size: .8125rem; }
 .msj .cuerpo { white-space: pre-wrap; font-size: .9rem; }
+/* ------------------------------------------------------- mesa de ayuda -- */
+/* Cada mensaje en su color, como en las mesas de ayuda de siempre: el cliente
+   neutro, el agente en la marca, la nota interna en ámbar y WhatsApp en verde. */
+.hilo-mesa { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.msj-mesa { border: 1px solid var(--border); border-radius: .75rem; padding: .85rem 1rem; background: var(--surface); }
+.msj-mesa .meta { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .78rem; color: var(--fg-muted); margin-bottom: .4rem; }
+.msj-mesa .meta b { color: var(--fg); font-size: .8125rem; }
+.msj-mesa .etq { display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .4rem; border-radius: .35rem; font-size: .6875rem; font-weight: 600; background: var(--surface-muted); color: var(--fg-muted); }
+.msj-mesa .cuerpo { white-space: pre-wrap; font-size: .9rem; color: var(--fg); }
+.msj-mesa.agente { background: var(--brand-soft); border-color: color-mix(in srgb, var(--brand) 30%, transparent); }
+.msj-mesa.agente .etq { background: color-mix(in srgb, var(--brand) 18%, transparent); color: var(--brand-strong); }
+.msj-mesa.interna { background: var(--warn-soft); border-color: color-mix(in srgb, var(--warn) 45%, transparent); }
+.msj-mesa.interna .etq { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
+.msj-mesa.whatsapp_cliente, .msj-mesa.whatsapp_agente { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+.msj-mesa.whatsapp_cliente .etq, .msj-mesa.whatsapp_agente .etq { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.redactor { border: 1px solid var(--border); border-radius: .9rem; background: var(--surface); overflow: visible; }
+.pestanas { display: flex; flex-wrap: wrap; gap: .25rem; padding: .45rem .5rem 0; border-bottom: 1px solid var(--border); background: var(--surface-muted); border-radius: .9rem .9rem 0 0; }
+.pestana { font: inherit; font-size: .85rem; font-weight: 600; padding: .5rem .8rem; margin-bottom: -1px; cursor: pointer;
+  background: transparent; border: 0; border-bottom: 2px solid transparent; border-radius: .5rem .5rem 0 0; color: var(--fg-muted); }
+.pestana:hover { color: var(--fg); }
+.pestana.activa { background: var(--surface); color: var(--brand-strong); border-bottom-color: var(--brand); }
+.pestana.whatsapp.activa { color: var(--ok); border-bottom-color: var(--ok); }
+.pestana.interna.activa { color: var(--warn); border-bottom-color: var(--warn); }
+.redactor-cuerpo { padding: .9rem 1rem 1rem; }
+.redactor-cuerpo textarea.nota { background: var(--warn-soft); }
+.btn-wa { background: #16a34a; color: #fff; }
+.btn-wa:hover { background: #15803d; text-decoration: none; }
+.btn-nota { background: #d97706; color: #fff; }
+.btn-nota:hover { background: #b45309; }
+.i-wa { background: var(--ok-soft); color: var(--ok); display: inline-flex; align-items: center; gap: .2rem; }
+.sugerencias { border: 1px solid color-mix(in srgb, var(--brand) 30%, transparent); background: var(--brand-soft); border-radius: .75rem; padding: .75rem; margin-bottom: .7rem; display: flex; flex-direction: column; gap: .6rem; }
+.sugerencia { background: var(--surface); border: 1px solid var(--border); border-radius: .6rem; padding: .7rem; }
+.sugerencia .origen { font-size: .6875rem; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; color: var(--fg-subtle); }
+.sugerencia .texto { font-size: .85rem; color: var(--fg-muted); white-space: pre-wrap; margin: .3rem 0 .5rem; }
+.predefinidas-pop { position: absolute; z-index: 30; left: 0; top: calc(100% + .3rem); width: min(22rem, 80vw); background: var(--surface);
+  border: 1px solid var(--border); border-radius: .75rem; box-shadow: var(--shadow-lift); padding: .5rem; }
+.predefinidas-lista { max-height: 16rem; overflow-y: auto; margin-top: .4rem; }
+.predefinidas-lista button { display: block; width: 100%; text-align: left; font: inherit; background: transparent; border: 0; border-radius: .5rem; padding: .5rem; cursor: pointer; color: var(--fg); }
+.predefinidas-lista button:hover { background: var(--surface-muted); }
+.predefinidas-lista strong { display: block; font-size: .85rem; }
+.predefinidas-lista span { display: block; font-size: .75rem; color: var(--fg-subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* La campana, arriba a la derecha */
+.campana { position: relative; }
+.campana-boton { position: relative; }
+.campana-cuenta { position: absolute; top: -.3rem; right: -.3rem; min-width: 1.15rem; height: 1.15rem; padding: 0 .25rem; border-radius: 999px;
+  background: #dc2626; color: #fff; font-size: .65rem; font-weight: 700; display: grid; place-items: center; line-height: 1; box-shadow: 0 0 0 2px var(--header-bg); }
+.campana-panel { position: absolute; right: 0; top: calc(100% + .5rem); z-index: 60; width: min(23rem, calc(100vw - 2rem)); max-height: min(80vh, 34rem); overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; box-shadow: var(--shadow-lift); text-align: left; }
+.campana-cab { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.campana-enlace { font: inherit; font-size: .75rem; font-weight: 600; color: var(--brand); background: none; border: 0; cursor: pointer; }
+.campana-sec { padding: .4rem; border-bottom: 1px solid var(--border); }
+.campana-tit { font-size: .6875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-subtle); padding: .3rem .5rem; }
+.campana-fila { display: flex; gap: .55rem; align-items: center; width: 100%; text-align: left; font: inherit; font-size: .85rem; color: var(--fg);
+  background: transparent; border: 0; border-radius: .55rem; padding: .5rem; cursor: pointer; }
+.campana-fila:hover { background: var(--surface-muted); }
+.campana-fila.aviso { align-items: flex-start; }
+.campana-fila .t { display: block; color: var(--fg-muted); }
+.campana-fila.nuevo .t { color: var(--fg); font-weight: 600; }
+.campana-fila .c { display: block; font-size: .72rem; color: var(--fg-subtle); }
+.campana .punto { width: .5rem; height: .5rem; border-radius: 999px; flex: none; margin-top: .1rem; }
+.campana .punto.verde { background: #10b981; } .campana .punto.ambar { background: #f59e0b; } .campana .punto.azul { background: var(--brand); }
+.campana .cifra { font-size: .72rem; padding: .1rem .45rem; border-radius: 999px; }
+.campana .cifra.verde { background: var(--ok-soft); color: var(--ok); } .campana .cifra.ambar { background: var(--warn-soft); color: var(--warn); }
+.campana-pie { padding: .6rem; text-align: center; font-size: .85rem; font-weight: 600; }
+.lista-avisos { list-style: none; margin: 0; padding: 0; }
+.lista-avisos li { display: flex; gap: .8rem; align-items: center; padding: .85rem 1.1rem; border-bottom: 1px solid var(--border); }
+.lista-avisos li.nuevo { border-left: 3px solid var(--brand); }
 
 .aviso { border-radius: .7rem; padding: .7rem .9rem; font-size: .8125rem; display: flex; gap: .6rem; align-items: flex-start; }
 .aviso-info { background: var(--info-soft); color: var(--info); }
@@ -487,7 +554,9 @@ details.faq .r { padding-bottom: 1rem; color: var(--fg-muted); max-width: 68ch; 
   transition: box-shadow .16s, transform .16s;
 }
 .equipo:hover { text-decoration: none; box-shadow: var(--shadow-lift); transform: translateY(-2px); }
-.equipo-arte { position: relative; }
+/* Recorta la escena: cada tarjeta la amplía y la desplaza un poco, y sin esto
+   el borde de abajo se salía del marco, por debajo del velo y encima del texto. */
+.equipo-arte { position: relative; display: block; overflow: hidden; }
 .equipo-arte .prod-arte { border-radius: 0; }
 .equipo-arte img.prod-arte { object-fit: cover; width: 100%; }
 .equipo-velo {
@@ -621,6 +690,13 @@ const FOTOS = __FOTOS__;
 
 const SEMILLA = __SEMILLA__;
 
+/* Los dos sectores del catálogo y las tres líneas destacadas: los mismos de la
+   plataforma (src/lib/catalogo-inicial.ts). */
+const CATALOGO = __CATALOGO__;
+const sectorDe = (clave) => CATALOGO.sectores.find((x) => x.clave === clave) || null;
+/** «desde 1.000 galones», o «volumen a convenir» si Distrisel aún no dio el mínimo. */
+const volMinimo = (p) => (p.min_order > 0 ? `desde ${cantidad(p.min_order, p.unit)}` : "volumen a convenir");
+
 /* =========================================================== utilidades == */
 
 const $ = (sel, raiz = document) => raiz.querySelector(sel);
@@ -699,7 +775,7 @@ const CATEGORIAS_TICKET = [
 ];
 const SECTORES = [
   "Industrial", "Naviero / marítimo", "Pesquero", "Generación eléctrica",
-  "Transporte pesado", "Construcción", "Agroindustria", "Otro",
+  "Camaronero", "Construcción", "Agroindustria", "Otro",
 ];
 
 function insignia(texto, tono) {
@@ -714,6 +790,7 @@ const badgePedido = (o) => insignia(ETIQ_PEDIDO[o.status] || o.status, TONO_PEDI
 /*__QR__*/
 
 /*__ASISTENTE__*/
+/*__MESA__*/
 
 /**
  * TOTP (RFC 6238) con la criptografía del propio navegador. Es el mismo
@@ -823,6 +900,13 @@ function cargar() {
     const crudo = localStorage.getItem(CLAVE);
     if (!crudo) return nuevoEstado();
     const guardado = JSON.parse(crudo);
+    // Un navegador que guardó la demostración antes de la revisión del
+    // catálogo tiene los productos viejos —y pedidos que apuntan a ellos—: se
+    // empieza de nuevo en vez de mezclar los dos catálogos.
+    if (guardado.catalogo_revision !== SEMILLA.catalogo_revision) return nuevoEstado();
+    // Lo mismo con la mesa de ayuda: un guardado de antes tenía «Mensajes web»
+    // y tickets sin canal.
+    if (guardado.mesa_revision !== SEMILLA.mesa_revision) return nuevoEstado();
     // Une con la semilla por si la demostración ganó campos desde el guardado.
     const estado = { ...nuevoEstado(), ...guardado };
     if (!estado.fotos_equipos) estado.fotos_equipos = { ...FOTOS };
@@ -1065,9 +1149,9 @@ function ilustracionCampo() {
   </svg>`;
 }
 
-function ilustracionProducto(slug) {
+function ilustracionProducto(slug, sector) {
   const comun = `viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" class="prod-arte"`;
-  if (slug === "mdo2-nacional") {
+  if (sector === "naviero") {
     return `<svg ${comun} role="img" aria-label="Embarcación pesquera abasteciéndose">
       <rect width="320" height="180" fill="var(--il-sky)"/>
       <circle cx="262" cy="42" r="20" fill="var(--il-sun)" opacity=".8"/>
@@ -1153,11 +1237,11 @@ const EQUIPOS = [
   ["industrial", "Sector industrial", "Hornos de proceso continuo, recalentamiento y calderas de planta, donde parar cuesta más que el combustible.", "fuel-oil"],
   // El agrícola lleva escena propia: lo alimenta el Diesel 2, cuya escena es un
   // autotanque, y una tarjeta de campo con un camión no dice «campo».
-  ["agricola", "Sector agrícola", "Maquinaria de campo, riego y secado, con entrega en finca o frente de trabajo.", "diesel-2", "campo"],
-  ["naviero", "Sector naviero", "Naves de bandera nacional bajo cupo, abastecidas a costado de buque.", "mdo2-nacional"],
-  ["pesquero", "Flota pesquera", "Máquinas principales y auxiliares, con los permisos del segmento vigentes.", "mdo2-nacional"],
-  ["electrica", "Generadores de diésel", "Generación eléctrica propia y respaldo que no puede fallar.", "diesel-2"],
-  ["transporte", "Flota de transporte pesado", "Motores de autoencendido por compresión y maquinaria estacionaria.", "diesel-2"],
+  ["agricola", "Sector agrícola", "Maquinaria de campo, riego y secado, con entrega en finca o frente de trabajo.", "diesel-2-industrial", "campo"],
+  ["naviero", "Sector naviero", "Naves de bandera nacional bajo cupo, abastecidas a costado de buque.", "diesel-2-nacional"],
+  ["pesquero", "Flota pesquera", "Máquinas principales y auxiliares, con los permisos del segmento vigentes.", "diesel-2-pesquero"],
+  ["electrica", "Generadores de diésel", "Generación eléctrica propia y respaldo que no puede fallar.", "diesel-2-industrial"],
+  // Sin «Flota de transporte pesado»: Distrisel no vende a ese segmento.
 ];
 
 function iconoEquipo(clave) {
@@ -1168,7 +1252,6 @@ function iconoEquipo(clave) {
     naviero: "M3 17h18l-2 4H5l-2-4Zm2-2V7l7-4 7 4v8M12 3v12",
     pesquero: "M4 18h16l-2 3H6l-2-3Zm3-3V7l4-3 3 5M14 9l5-3M19 6l1 3M11 4v11",
     electrica: "M13 2 4 14h7l-1 8 9-12h-7l1-8z",
-    transporte: "M3 8h11v8H3V8Zm11 3h4l3 3v2h-7v-5ZM7 20a2 2 0 100-4 2 2 0 000 4Zm10 0a2 2 0 100-4 2 2 0 000 4z",
   }[clave];
   return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg>`;
 }
@@ -1189,7 +1272,7 @@ function rejillaEquipos() {
              misma familia la comparten, así que cada tarjeta la encuadra
              distinto: si no, cuatro seguidas parecen la misma pegada cuatro
              veces. */
-          : (escena === "campo" ? ilustracionCampo() : ilustracionProducto(producto.slug)).replace(
+          : (escena === "campo" ? ilustracionCampo() : ilustracionProducto(producto.slug, producto.sector)).replace(
               'class="prod-arte"',
               `class="prod-arte" style="transform:scale(${(1.05 + (i % 3) * 0.07).toFixed(2)}) translate(${((i % 4) - 1.5) * 3.5}%, ${i % 2 ? 2.5 : -2}%)"`)}
         <span class="equipo-velo"></span>
@@ -1202,7 +1285,7 @@ function rejillaEquipos() {
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
         </span>
-        <span class="equipo-desde">desde ${cantidad(producto.min_order, producto.unit)}</span>
+        <span class="equipo-desde">${volMinimo(producto)}</span>
       </span>
     </a>`;
   }).join("");
@@ -1327,19 +1410,36 @@ let RUTA = "/";
 const ruta = () => RUTA;
 
 function ir(r) {
-  RUTA = r;
-  registrarVistaPropia(r);
+  // «/productos#naviero»: la página es /productos y, ya pintada, se baja a la
+  // sección. Es lo que hacen las tarjetas de los sectores en la portada.
+  const [ruta, ancla] = String(r).split("#");
+  RUTA = ruta;
+  registrarVistaPropia(ruta);
   V.menuAbierto = false;
   render();
-  try { window.scrollTo({ top: 0, behavior: "instant" }); } catch { window.scrollTo(0, 0); }
+  const destino = ancla && document.getElementById(ancla);
+  if (destino) destino.scrollIntoView({ behavior: "instant", block: "start" });
+  else try { window.scrollTo({ top: 0, behavior: "instant" }); } catch { window.scrollTo(0, 0); }
 }
 
 /* Filtros y borradores viven fuera del estado guardado: son de la vista. */
 const V = {
-  filtroTickets: { estado: "", prioridad: "", responsable: "", texto: "" },
+  filtroTickets: { estado: "", prioridad: "", responsable: "", texto: "", canal: "", pendiente: "" },
+  // La mesa de ayuda: la pestaña, el borrador y las sugerencias de cada ticket
+  // sobreviven a los repintados; la campana, abierta o cerrada.
+  pestanaTicket: {},
+  borradorTicket: {},
+  predefinidaUsada: {},
+  sugerencias: null,
+  verPredefinidas: false,
+  buscarPredefinida: "",
+  campanaAbierta: false,
   filtroSolicitudes: "",
   filtroUsuarios: "",
   menuAbierto: false,
+  // Lo que escribe el asistente en el contacto cuando la persona acepta
+  // solicitar su cuenta: se usa una vez, al pintar el formulario.
+  mensajeContacto: "",
   confirmarReinicio: false,
   rangoAnalitica: 30,
   rangoNegocio: 12,
@@ -1365,7 +1465,7 @@ function cabecera(r) {
     .map(([h, t]) => enlaceNav(h, t, h === "/" ? r === "/" : r.startsWith(h)))
     .join("");
   const acciones = u
-    ? `<a class="btn btn-sm btn-primario" href="#" data-ruta="${inicioDe(u)}">Mi panel</a>
+    ? `${campanaHtml(u)}<a class="btn btn-sm btn-primario" href="#" data-ruta="${inicioDe(u)}">Mi panel</a>
        <button class="btn btn-sm btn-sutil" data-accion="salir">Salir</button>`
     : `<a class="btn btn-sm btn-contorno" href="#" data-ruta="/ingresar">Ingresar</a>`;
 
@@ -1396,7 +1496,9 @@ function pie() {
       </div>
       <div>
         <h4>Productos</h4>
-        <div class="stack gap-1">${productosActivos().map((p) => `<a href="#" data-ruta="/productos/${esc(p.slug)}">${esc(p.name)}</a>`).join("")}</div>
+        ${sectoresConProductos().map((g) => `<div class="stack gap-1" style="margin-bottom:.7rem" data-pie-sector="${esc(g.clave)}">
+          <strong class="small">${esc(g.nombre)}</strong>
+          ${g.productos.map((p) => `<a href="#" data-ruta="/productos/${esc(p.slug)}">${esc(p.name)}</a>`).join("")}</div>`).join("")}
       </div>
       <div>
         <h4>Plataforma</h4>
@@ -1440,6 +1542,7 @@ function lateral(r) {
   } else {
     bloques.push(["Mesa de ayuda", [
       ["/portal", "Resumen"], ["/portal/tickets", "Tickets"],
+      ["/portal/respuestas", "Respuestas"],
       ["/portal/solicitudes", "Solicitudes"], ["/portal/clientes", "Clientes"],
       ["/seguridad", "Seguridad"],
     ]]);
@@ -1449,7 +1552,7 @@ function lateral(r) {
         ["/admin/negocio", "Negocio"], ["/admin/usuarios", "Usuarios"],
         ["/admin/productos", "Productos"], ["/admin/equipos", "Fotos de equipos"],
         ["/admin/faqs", "Preguntas frecuentes"],
-        ["/admin/mensajes", "Mensajes web"], ["/admin/conversaciones", "Asistente"],
+        ["/admin/conversaciones", "Asistente"],
         ["/admin/ajustes", "Ajustes"], ["/admin/bitacora", "Bitácora"],
       ]]);
     }
@@ -1586,7 +1689,9 @@ function resolver(r, u) {
   if (r === "/") return { html: vistaInicio(), titulo: "Inicio" };
   if (r === "/productos") return { html: vistaProductos(), titulo: "Productos" };
   if (seg[0] === "productos" && seg[1]) {
-    const p = E.products.find((x) => x.slug === seg[1]);
+    // Las direcciones de antes de la revisión del catálogo llevan a la ficha nueva.
+    const slug = { "diesel-2": "diesel-2-industrial", "mdo2-nacional": "diesel-2-nacional" }[seg[1]] || seg[1];
+    const p = E.products.find((x) => x.slug === slug);
     return p ? { html: vistaProducto(p), titulo: p.name } : { html: noEncontrado(), titulo: "No encontrado" };
   }
   if (r === "/servicios") return { html: vistaServicios(), titulo: "Servicios" };
@@ -1604,6 +1709,7 @@ function resolver(r, u) {
   if (!u) return { redirigir: "/ingresar" };
 
   if (r === "/seguridad") return { app: true, html: vistaSeguridad(u), titulo: "Seguridad" };
+  if (r === "/avisos") return { app: true, html: vistaAvisos(u), titulo: "Avisos" };
 
   // Al personal se le exige el segundo factor antes de dejarle trabajar.
   // La contraseña que puso administración se cambia antes de nada más.
@@ -1639,6 +1745,7 @@ function resolver(r, u) {
     if (r === "/portal/solicitudes") return { app: true, html: portalSolicitudes(), titulo: "Solicitudes" };
     if (r === "/portal/venta") return { app: true, html: portalVenta(), titulo: "Registrar venta" };
     if (r === "/portal/clientes") return { app: true, html: portalClientes(), titulo: "Clientes" };
+    if (r === "/portal/respuestas") return { app: true, html: portalRespuestas(), titulo: "Respuestas predefinidas" };
     if (seg[1] === "clientes" && seg[2]) {
       const c = usuario(seg[2]);
       return { app: true, html: c ? portalCliente(c) : noEncontrado(), titulo: c ? c.name : "Cliente" };
@@ -1654,7 +1761,11 @@ function resolver(r, u) {
     if (r === "/admin/productos") return { app: true, html: adminProductos(), titulo: "Productos" };
     if (r === "/admin/equipos") return { app: true, html: adminEquipos(), titulo: "Fotos de equipos" };
     if (r === "/admin/faqs") return { app: true, html: adminFaqs(), titulo: "Preguntas frecuentes" };
-    if (r === "/admin/mensajes") return { app: true, html: adminMensajes(), titulo: "Mensajes web" };
+    // «Mensajes web» se unió a los tickets: la dirección vieja lleva a los del canal Web.
+    if (r === "/admin/mensajes") {
+      V.filtroTickets = { ...SIN_FILTROS_TICKETS, canal: "contacto" };
+      return { redirigir: "/portal/tickets" };
+    }
     if (r === "/admin/conversaciones") return { app: true, html: adminConversaciones(), titulo: "Asistente" };
     if (r === "/admin/ajustes") return { app: true, html: adminAjustes(), titulo: "Ajustes" };
     if (r === "/admin/bitacora") return { app: true, html: adminBitacora(), titulo: "Bitácora" };
@@ -1676,19 +1787,66 @@ function noEncontrado() {
 
 /* ========================================================= sitio público == */
 
-function tarjetaProducto(p) {
-  return `<a class="prod" href="#" data-ruta="/productos/${esc(p.slug)}">
-    ${ilustracionProducto(p.slug)}
+/** Encuadre distinto por tarjeta: varios productos comparten escena (el Diesel 2
+    de cada segmento es el mismo autotanque) y, si no, parecerían la misma pegada. */
+const encuadre = (i) =>
+  // Siempre algo de zoom: así el desplazamiento nunca deja ver el borde del dibujo.
+  `transform:scale(${(1.12 + (i % 3) * 0.06).toFixed(2)}) translate(${((i % 4) - 1.5) * 2.5}%, ${i % 2 ? 2 : -2}%)`;
+
+/**
+ * La tarjeta ilustrada de un sector, en la portada: entera es un enlace a su
+ * parte del catálogo. Los productos se nombran sin enlace propio, porque una
+ * tarjeta que es un enlace no puede llevar otros dentro.
+ */
+function tarjetaSector(g) {
+  const minimos = g.productos.map((p) => p.min_order).filter((n) => n > 0);
+  const desde = minimos.length ? `desde ${cantidad(Math.min(...minimos), "galón")}` : "volumen a convenir";
+  return `<a class="prod" href="#" data-ruta="/productos#${esc(g.clave)}" data-sector-portada="${esc(g.clave)}">
+    ${ilustracionProducto(g.clave === "industrial" ? "fuel-oil" : "", g.clave)}
     <div class="prod-cuerpo">
-      <span class="insignia ${p.accent === "accent" ? "i-accent" : "i-brand"}">${esc(p.category)}</span>
-      <h3>${esc(p.name)}</h3>
-      <p class="small muted">${esc(p.tagline)}</p>
+      <span class="insignia i-brand" style="align-self:flex-start">${g.productos.length} productos</span>
+      <h3>${esc(g.nombre)}</h3>
+      <p class="small muted">${esc(g.descripcion)}</p>
+      <div class="row wrap gap-1">${g.productos.map((p) =>
+        `<span class="insignia i-idle" style="white-space:normal">${esc(p.name)}</span>`).join("")}</div>
       <div class="prod-pie">
-        <span>Mínimo ${cantidad(p.min_order, p.unit)}</span>
-        <span style="color:var(--brand);font-weight:600">Ver ficha →</span>
+        <span>${desde}</span>
+        <span style="color:var(--brand);font-weight:600">Ver productos →</span>
       </div>
     </div>
   </a>`;
+}
+
+/**
+ * Un producto en el catálogo, con la misma tarjeta ilustrada. No es un enlace
+ * entero porque lleva dentro el de su hoja de seguridad, que abre el PDF.
+ */
+function tarjetaProducto(p, i) {
+  return `<div class="prod" data-producto-catalogo="${esc(p.slug)}">
+    <a href="#" data-ruta="/productos/${esc(p.slug)}" tabindex="-1" aria-hidden="true" style="display:block;overflow:hidden">
+      ${ilustracionProducto(p.slug, p.sector).replace('class="prod-arte"', `class="prod-arte" style="${encuadre(i)}"`)}
+    </a>
+    <div class="prod-cuerpo">
+      <h3><a href="#" data-ruta="/productos/${esc(p.slug)}" style="color:inherit">${esc(p.name)}</a></h3>
+      <p class="small muted">${esc(p.tagline)}</p>
+      <p class="small">${p.hoja
+        ? `<a href="${esc(p.hoja.url)}" target="_blank" rel="noopener noreferrer" data-hoja-seguridad>Hoja de seguridad (PDF)</a>`
+        : `<a href="#" data-ruta="/productos/${esc(p.slug)}" class="subtle" data-sin-hoja>Hoja de seguridad: a pedido</a>`}</p>
+      <div class="prod-pie">
+        <span>${volMinimo(p)}</span>
+        <a href="#" data-ruta="/productos/${esc(p.slug)}" style="font-weight:600">Ver ficha →</a>
+      </div>
+    </div>
+  </div>`;
+}
+
+/** Los productos de cada sector, como en el catálogo de la plataforma. */
+function sectoresConProductos() {
+  const activos = productosActivos();
+  const grupos = CATALOGO.sectores.map((s) => ({ ...s, productos: activos.filter((p) => p.sector === s.clave) }));
+  const sueltos = activos.filter((p) => !sectorDe(p.sector));
+  if (sueltos.length) grupos.push({ clave: "otros", nombre: "Otros productos", descripcion: "", productos: sueltos });
+  return grupos.filter((g) => g.productos.length);
 }
 
 function vistaInicio() {
@@ -1698,9 +1856,10 @@ function vistaInicio() {
     <div>
       <p class="eyebrow">Comercializadora autorizada · Guayaquil</p>
       <h1>${esc(s.tagline)}</h1>
-      <p class="lead">Distribuimos Diesel 2, Fuel Oil No. 4 y MDO2 Nacional al sector
-        industrial y naviero del Ecuador, con asesoría técnica y despacho coordinado
-        hasta su planta o al costado del buque.</p>
+      <p class="lead">Distribuimos Diesel, Biocombustibles y sus mezclas, Gasolinas,
+        Crudo Reducido (residuo) y Fuel Oil, al sector industrial y naviero, con asesoría
+        técnica, coordinación logística y acompañamiento en los trámites ante los entes
+        de control.</p>
       <div class="hero-acciones">
         <a class="btn btn-primario" href="#" data-ruta="/productos">Ver productos</a>
         <a class="btn btn-contorno" href="#" data-ruta="/contacto">Quiero ser cliente</a>
@@ -1713,7 +1872,7 @@ function vistaInicio() {
         </a>
       </div>
       <div class="hero-datos">
-        <div><strong>3</strong><span>Combustibles en catálogo</span></div>
+        <div><strong>${productosActivos().length}</strong><span>Productos en catálogo</span></div>
         <div><strong>24 h</strong><span>Compromiso de respuesta</span></div>
         <div><strong>1.000 gal</strong><span>Pedido mínimo desde</span></div>
       </div>
@@ -1725,11 +1884,12 @@ function vistaInicio() {
   <section class="seccion seccion-alt"><div class="contenedor">
     <div class="cabecera-seccion">
       <p class="eyebrow">Catálogo</p>
-      <h2>Tres combustibles, tres usos distintos</h2>
-      <p>Cada ficha incluye características, aplicaciones y volumen mínimo referencial.
-        Si no sabe cuál le conviene, el asistente virtual puede orientarle en un minuto.</p>
+      <h2>Combustibles para el sector industrial y naviero</h2>
+      <p>Vendemos a dos sectores. Elija el suyo para ver sus productos, con el volumen mínimo
+        y la hoja de seguridad de EP PETROECUADOR de cada uno. Si no sabe cuál le conviene,
+        el asistente virtual puede orientarle en un minuto.</p>
     </div>
-    <div class="rejilla-3">${productosActivos().map(tarjetaProducto).join("")}</div>
+    <div class="rejilla-2">${sectoresConProductos().filter((g) => g.clave !== "otros").map(tarjetaSector).join("")}</div>
   </div></section>
 
   <section class="seccion"><div class="contenedor">
@@ -1756,8 +1916,8 @@ function vistaInicio() {
     <div class="cabecera-seccion">
       <p class="eyebrow">A quién servimos</p>
       <h2>Los equipos que abastecemos</h2>
-      <p>Nadie pide «un destilado medio»: pide combustible para lo que tiene encendido.
-        Busque su equipo y llegará al producto que le corresponde, con su volumen mínimo.</p>
+      <p>Nadie pide un tipo de combustible: pide combustible para lo que tiene encendido.
+        Busque su equipo y llegará al producto que le corresponde.</p>
     </div>
     <div class="rejilla-equipos">${rejillaEquipos()}</div>
   </div></section>
@@ -1782,7 +1942,7 @@ function vistaInicio() {
       </div>
       <div class="stack gap-2">
         <div class="burbuja yo" style="align-self:flex-end">Tengo una caldera de 400 HP, ¿qué me conviene?</div>
-        <div class="burbuja bot" style="align-self:flex-start">Para generación de vapor se usan tanto Diesel 2 como Fuel Oil No. 4. ¿Su instalación cuenta con sistema de precalentamiento?</div>
+        <div class="burbuja bot" style="align-self:flex-start">Para generación de vapor se usan tanto Diesel 2 como Fuel Oil. ¿Su instalación cuenta con sistema de precalentamiento?</div>
       </div>
     </div>
   </div></section>`;
@@ -1793,24 +1953,36 @@ function vistaProductos() {
     <div class="cabecera-seccion">
       <p class="eyebrow">Catálogo</p>
       <h1>Nuestros productos</h1>
-      <p>Los volúmenes mínimos son referenciales y dependen de la modalidad de entrega.
-        Los precios se cotizan caso por caso: solicite su cotización desde el panel de cliente
-        o escríbanos desde contacto.</p>
+      <p>Vendemos combustibles a dos sectores: el industrial y el naviero. Cada producto
+        tiene su ficha y la hoja de seguridad que publica EP PETROECUADOR. Los volúmenes
+        mínimos son referenciales; los precios se cotizan caso por caso.</p>
     </div>
-    <div class="rejilla-3">${productosActivos().map(tarjetaProducto).join("")}</div>
+    ${sectoresConProductos().map((g) => `<section id="${esc(g.clave)}" style="margin-top:2.2rem;scroll-margin-top:5rem" data-sector-catalogo="${esc(g.clave)}">
+      <h2>${esc(g.nombre)}</h2>
+      ${g.descripcion ? `<p class="muted" style="margin:.4rem 0 1rem;max-width:60ch">${esc(g.descripcion)}</p>` : ""}
+      <div class="rejilla-3">${g.productos.map((p, i) => tarjetaProducto(p, i)).join("")}</div>
+    </section>`).join("")}
   </div>`;
 }
 
 function vistaProducto(p) {
   const parrafos = (t) => t.split("\n\n").map((x) => `<p style="margin-bottom:.8rem">${esc(x)}</p>`).join("");
   return `<div class="contenedor seccion">
-    <p class="small subtle" style="margin-bottom:1rem"><a href="#" data-ruta="/productos">Productos</a> / ${esc(p.name)}</p>
+    <p class="small subtle" style="margin-bottom:1rem"><a href="#" data-ruta="/productos">Productos</a>${sectorDe(p.sector) ? ` / ${esc(sectorDe(p.sector).nombre)}` : ""} / ${esc(p.name)}</p>
     <div class="rejilla-2" style="gap:2.5rem;align-items:start">
       <div>
-        <span class="insignia ${p.accent === "accent" ? "i-accent" : "i-brand"}">${esc(p.category)}</span>
+        ${sectorDe(p.sector) ? `<span class="insignia i-brand" data-sector-ficha="${esc(p.sector)}">${esc(sectorDe(p.sector).nombre)}</span>` : ""}
         <h1 style="margin-top:.6rem">${esc(p.name)}</h1>
         <p class="lead muted" style="margin-top:.6rem">${esc(p.tagline)}</p>
         <p class="prosa" style="margin-top:1.2rem">${esc(p.summary)}</p>
+
+        <div class="tarjeta tarjeta-p" style="margin-top:1.4rem" data-hoja-ficha="${p.hoja ? "si" : "ninguna"}">
+          <strong>Hoja de seguridad</strong>
+          ${p.hoja
+            ? `<p class="small muted" style="margin:.4rem 0 .8rem">Hoja de seguridad de materiales peligrosos de EP PETROECUADOR para ${esc(p.hoja.titulo)}: identificación, peligros, manejo, almacenamiento y qué hacer ante un derrame. PDF de ${p.hoja.paginas} páginas.</p>
+               <a class="btn btn-primario btn-sm" href="${esc(p.hoja.url)}" target="_blank" rel="noopener noreferrer">Ver la hoja de seguridad</a>`
+            : `<p class="small muted" style="margin-top:.4rem">EP PETROECUADOR no publica en línea la hoja de seguridad de este producto. Pídasela a Distrisel al ${esc(E.settings.phone_pbx)} o desde contacto.</p>`}
+        </div>
 
         <h2 style="margin-top:2rem;font-size:1.15rem">Características</h2>
         <div class="prosa muted" style="margin-top:.7rem">${parrafos(p.characteristics)}</div>
@@ -1819,13 +1991,13 @@ function vistaProducto(p) {
         <div class="prosa muted" style="margin-top:.7rem">${parrafos(p.uses)}</div>
       </div>
       <div class="stack gap-3">
-        ${ilustracionProducto(p.slug).replace('class="prod-arte"', 'style="width:100%;height:auto;border-radius:.875rem;border:1px solid var(--border)"')}
+        ${ilustracionProducto(p.slug, p.sector).replace('class="prod-arte"', 'style="width:100%;height:auto;border-radius:.875rem;border:1px solid var(--border)"')}
         <div class="panel">
           <div class="panel-cab"><h3>Ficha técnica</h3></div>
           <div class="panel-cuerpo">
             <dl class="ficha">
               ${p.specs.map((s) => `<div><dt>${esc(s.label)}</dt><dd>${esc(s.value)}</dd></div>`).join("")}
-              <div><dt>Volumen mínimo</dt><dd class="mono">${cantidad(p.min_order, p.unit)}</dd></div>
+              <div><dt>Volumen mínimo</dt><dd class="mono">${p.min_order > 0 ? cantidad(p.min_order, p.unit) : "A convenir"}</dd></div>
             </dl>
           </div>
         </div>
@@ -1850,7 +2022,7 @@ function vistaProducto(p) {
 
 function vistaServicios() {
   const servicios = [
-    ["venta", "Venta de combustible", "Diesel 2, Fuel Oil No. 4 y MDO2 Nacional para industria, generación y sector naviero, con volúmenes acordados por contrato o por despacho."],
+    ["venta", "Venta de combustible", "Combustibles para el sector industrial y naviero, con volúmenes acordados por contrato o por despacho."],
     ["asesoria", "Asesoría técnica", "Evaluamos su equipo —caldera, motor marino, turbina— y recomendamos el producto y, cuando aplica, la mezcla IFO adecuada."],
     ["logistica", "Coordinación logística", "Programamos el despacho en autotanque hasta su planta o el abastecimiento al costado del buque, con seguimiento del estado."],
     ["tramites", "Trámites ante entes de control", "Le acompañamos en el expediente y en la solicitud del código de consumo a EP PETROECUADOR."],
@@ -1939,6 +2111,8 @@ function vistaFaq() {
 
 function vistaContacto() {
   const s = E.settings;
+  const mensaje = V.mensajeContacto;
+  V.mensajeContacto = "";
   return `<div class="contenedor seccion">
     <div class="cabecera-seccion">
       <p class="eyebrow">Contacto</p>
@@ -1956,7 +2130,7 @@ function vistaContacto() {
             <div class="campo"><label for="c-tel">Teléfono</label><input id="c-tel" name="phone" data-foco="c-tel"></div>
             <div class="campo"><label for="c-emp">Empresa</label><input id="c-emp" name="company" data-foco="c-emp"></div>
           </div>
-          <div class="campo"><label for="c-msj">Mensaje</label><textarea id="c-msj" name="message" data-foco="c-msj" required placeholder="Producto de interés, volumen mensual estimado y lugar de consumo."></textarea></div>
+          <div class="campo"><label for="c-msj">Mensaje</label><textarea id="c-msj" name="message" data-foco="c-msj" required placeholder="Producto de interés, volumen mensual estimado y lugar de consumo.">${esc(mensaje)}</textarea></div>
           <button class="btn btn-primario" type="submit">Enviar mensaje</button>
           <p class="small subtle" style="margin-top:.7rem">Su mensaje llega al panel de administración de esta demostración; puede verlo entrando como administrador.</p>
         </div>
@@ -2118,7 +2292,7 @@ function baldosa(valor, etiqueta, tono, destino) {
     aria-label="${esc(`${etiqueta}: ${valor}. Ver`)}">${cuerpo}</a>`;
 }
 
-const SIN_FILTROS_TICKETS = { estado: "", prioridad: "", responsable: "", texto: "" };
+const SIN_FILTROS_TICKETS = { estado: "", prioridad: "", responsable: "", texto: "", canal: "", pendiente: "" };
 
 function tablaVacia(mensaje) { return `<div class="vacio">${esc(mensaje)}</div>`; }
 
@@ -2484,6 +2658,256 @@ function cuentaPerfil(u) {
     </div>`;
 }
 
+/* ======================================================= mesa de ayuda ===== */
+
+/* Avisos de la campana, como los de la plataforma: uno por persona y evento. */
+function avisar(userId, a) {
+  if (!userId) return;
+  E.notificaciones ||= [];
+  E.notificaciones.unshift({ id: idNuevo("av"), user_id: userId, leida: 0, created_at: ahora(), ...a });
+  E.notificaciones = E.notificaciones.slice(0, 300);
+}
+/** Al responsable, si hay; si no, a todo el personal activo: lo que no es de nadie lo tiene que ver cualquiera. */
+function avisarPersonal(a, responsable) {
+  const ids = responsable ? [responsable] : equipo().filter((x) => x.status === "active").map((x) => x.id);
+  for (const id of ids) avisar(id, a);
+}
+const misAvisos = (u) => (E.notificaciones || []).filter((n) => n.user_id === u.id).sort((a, b) => ts(b) - ts(a));
+
+const delCliente = (m) => Boolean(m) && (m.author_role === "customer" || m.author_role === "visitor");
+const ultimoVisible = (t) => mensajesDe(t.code, false).at(-1);
+
+/** Lo que está pendiente ahora mismo: no se «lee», deja de salir cuando se atiende. */
+function pendientesMesa(u) {
+  const vivos = E.tickets.filter((t) => ABIERTOS.includes(t.status));
+  return {
+    whatsapp: vivos.filter((t) => MESA.canalDe(t) === "whatsapp" && delCliente(ultimoVisible(t))),
+    esperan: vivos.filter((t) => delCliente(ultimoVisible(t)) && (!t.assigned_to || t.assigned_to === u.id)),
+    sinAsignar: vivos.filter((t) => !t.assigned_to),
+  };
+}
+
+const ICONO_CAMPANA = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`;
+const ICONO_WA = `<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.2-.2-.5-.3Z"/></svg>`;
+
+/**
+ * La campana, arriba a la derecha. Arriba, lo pendiente ahora —un WhatsApp que
+ * nadie atendió, clientes esperando—; debajo, lo que ha pasado.
+ */
+function campanaHtml(u) {
+  const avisos = misAvisos(u);
+  const sinLeer = avisos.filter((a) => !a.leida).length;
+  const p = u.role !== "customer" ? pendientesMesa(u) : null;
+  const pendientes = p ? [
+    ["whatsapp", "WhatsApp sin atender", p.whatsapp.length],
+    ["esperan", "Clientes esperando respuesta", p.esperan.length],
+    ["sin-asignar", "Tickets sin asignar", p.sinAsignar.length],
+  ].filter(([, , n]) => n > 0) : [];
+  return `<div class="campana">
+    <button class="btn btn-sutil btn-sm campana-boton" data-accion="campana" data-campana aria-haspopup="dialog"
+      aria-expanded="${V.campanaAbierta}" aria-label="${sinLeer ? `Avisos: ${sinLeer} sin leer` : "Avisos"}">${ICONO_CAMPANA}
+      ${sinLeer ? `<span class="campana-cuenta" data-sin-leer="${sinLeer}">${sinLeer > 99 ? "99+" : sinLeer}</span>` : ""}</button>
+    ${V.campanaAbierta ? `<div class="campana-panel" role="dialog" aria-label="Avisos" data-campana-panel>
+      <div class="campana-cab"><strong>Avisos</strong>
+        ${sinLeer ? `<button class="campana-enlace" data-accion="avisos-leidos">Marcar todo como leído</button>` : ""}</div>
+      ${pendientes.length ? `<div class="campana-sec"><p class="campana-tit">Pendiente ahora</p>
+        ${pendientes.map(([k, t, n]) => `<button class="campana-fila" data-accion="pendiente" data-filtro="${k}" data-pendiente="${k}">
+          <span class="punto ${k === "whatsapp" ? "verde" : "ambar"}"></span><span class="grow">${esc(t)}</span>
+          <b class="cifra ${k === "whatsapp" ? "verde" : "ambar"}">${n}</b></button>`).join("")}</div>` : ""}
+      <div class="campana-sec">${avisos.length ? avisos.slice(0, 8).map((a) => `
+        <button class="campana-fila aviso ${a.leida ? "" : "nuevo"}" data-accion="aviso-abrir" data-id="${esc(a.id)}"
+          data-aviso-reciente="${esc(a.evento)}" data-leido="${a.leida ? "si" : "no"}">
+          <span class="punto ${a.leida ? "" : "azul"}"></span>
+          <span class="grow"><span class="t">${esc(a.titulo)}</span>${a.cuerpo ? `<span class="c">${esc(a.cuerpo)}</span>` : ""}<span class="c">${relativo(ts(a))}</span></span>
+        </button>`).join("") : `<p class="small subtle" style="padding:.8rem">Todavía no tiene avisos.</p>`}</div>
+      <div class="campana-pie"><a href="#" data-ruta="/avisos">Ver todos los avisos</a></div>
+    </div>` : ""}
+  </div>`;
+}
+
+function vistaAvisos(u) {
+  const avisos = misAvisos(u);
+  return encabezadoPanel("Avisos", "Lo que pasó en sus tickets, cotizaciones y pedidos.",
+    avisos.some((a) => !a.leida) ? `<button class="btn btn-sm btn-contorno" data-accion="avisos-leidos">Marcar todo como leído</button>` : "") + `
+    <div class="panel">${avisos.length ? `<ul class="lista-avisos">${avisos.map((a) => `
+      <li class="${a.leida ? "" : "nuevo"}" data-aviso="${esc(a.evento)}">
+        <div class="grow"><strong>${esc(a.titulo)}</strong>${a.cuerpo ? `<div class="small muted">${esc(a.cuerpo)}</div>` : ""}
+          <div class="small subtle">${esc(fecha(ts(a)))}</div></div>
+        ${a.enlace ? `<button class="btn btn-sm btn-contorno" data-accion="aviso-abrir" data-id="${esc(a.id)}">Ver</button>` : ""}
+      </li>`).join("")}</ul>` : tablaVacia("Todavía no tiene avisos.")}</div>`;
+}
+
+function insigniaCanal(t) {
+  const c = MESA.canalDe(t);
+  return `<span class="insignia ${c === "whatsapp" ? "i-wa" : "i-brand"}" data-canal-fila="${c}">${c === "whatsapp" ? ICONO_WA + " " : ""}${esc(MESA.CANALES[c].nombre)}</span>`;
+}
+
+/** El móvil del caso en formato internacional, o null: el del visitante o el de la cuenta. */
+function movilDelCaso(t) {
+  const crudo = t.guest_phone || (t.user_id ? usuario(t.user_id)?.phone : "") || "";
+  const cifras = crudo.replace(/\D/g, "");
+  if (/^09\d{8}$/.test(cifras)) return `+593${cifras.slice(1)}`;
+  if (/^5939\d{8}$/.test(cifras)) return `+${cifras}`;
+  if (crudo.trim().startsWith("+") && /^[1-9]\d{7,14}$/.test(cifras) && !/^593[2-7]/.test(cifras)) return `+${cifras}`;
+  return null;
+}
+const enlaceWhatsapp = (e164, texto) => `https://wa.me/${e164.replace(/^\+/, "")}${texto ? `?text=${encodeURIComponent(texto)}` : ""}`;
+
+function datosCaso(t, u) {
+  const cli = t.user_id ? usuario(t.user_id) : null;
+  return { nombre: cli ? cli.name : t.guest_name, empresa: cli ? cli.company : t.guest_company, codigo: t.code, ejecutivo: u.name };
+}
+
+/**
+ * Las respuestas que el equipo ya dio a consultas parecidas de otros clientes,
+ * las predefinidas y las preguntas frecuentes: el mismo cálculo que la
+ * plataforma (src/lib/mesa/similares.ts), sobre los datos de la demostración.
+ */
+function sugerenciasPara(t, u) {
+  const deCliente = mensajesDe(t.code, false).filter(delCliente);
+  const consulta = [t.subject, deCliente[0]?.body, deCliente.length > 1 ? deCliente.at(-1).body : ""].filter(Boolean).join(". ");
+  const antecedentes = E.tickets.filter((o) => o.code !== t.code).map((o) => {
+    const ms = mensajesDe(o.code, false);
+    const q = ms.find(delCliente);
+    const r = q && ms.find((m) => (m.author_role === "employee" || m.author_role === "admin") && ms.indexOf(m) > ms.indexOf(q));
+    if (!r) return null;
+    const cli = o.user_id ? usuario(o.user_id) : null;
+    return {
+      codigo: o.code, pregunta: `${o.subject}. ${q.body}`,
+      respuesta: MESA.generalizar(r.body, { nombre: cli ? cli.name : o.guest_name, empresa: cli ? cli.company : o.guest_company, codigo: o.code }),
+    };
+  }).filter(Boolean);
+  const lista = MESA.sugerirRespuestas({
+    consulta, antecedentes,
+    predefinidas: (E.predefinidas || []).map((x) => ({ id: x.id, titulo: x.titulo, cuerpo: x.cuerpo })),
+    faqs: faqsActivas().map((f) => ({ pregunta: f.question, respuesta: f.answer })),
+  });
+  const datos = datosCaso(t, u);
+  return lista.map((x) => ({ ...x, texto: MESA.personalizar(x.texto, datos) }));
+}
+
+/** Un WhatsApp de prueba, como los que en la plataforma llegan solos desde Meta o Twilio. */
+function simularWhatsapp() {
+  const tel = "+593987650001";
+  const vivo = E.tickets.find((t) => t.guest_phone === tel && t.status !== "cerrado");
+  if (!vivo) {
+    crearTicket({
+      guest_name: "Lucía Andrade", guest_phone: tel, source: "telefono", canal: "whatsapp", via: "whatsapp",
+      subject: "WhatsApp: requisitos para comprar diésel para una flota pesquera",
+      body: "Hola, ¿qué requisitos piden para comprarles diésel para una flota pesquera de seis barcos?",
+      autor: "Lucía Andrade",
+    });
+    return;
+  }
+  E.ticket_messages.push({
+    id: idNuevo("msg"), ticket: vivo.code, author_id: null, author_name: "Lucía Andrade", author_role: "visitor",
+    body: "¿Me confirman si pueden despachar esta semana en Manta?", internal: 0, via: "whatsapp", created_at: ahora(),
+  });
+  if (["esperando_cliente", "resuelto"].includes(vivo.status)) vivo.status = "abierto";
+  vivo.updated_at = ahora(); delete vivo.updated_h;
+  avisarPersonal({ evento: "whatsapp_respuesta", titulo: `Lucía Andrade escribió por WhatsApp en ${vivo.code}`,
+    cuerpo: "¿Me confirman si pueden despachar esta semana en Manta?", enlace: `/portal/tickets/${vivo.code}` }, vivo.assigned_to);
+  guardar();
+}
+
+/* --------------------------------------------- el hilo, en sus colores --- */
+
+function claseMensaje(m) {
+  if (m.internal) return "interna";
+  if (m.via === "whatsapp" || m.via === "whatsapp_manual") return delCliente(m) ? "whatsapp_cliente" : "whatsapp_agente";
+  if (m.via === "asistente") return "asistente";
+  return delCliente(m) ? "cliente" : "agente";
+}
+const ETIQ_CLASE_MSJ = {
+  cliente: "Cliente", asistente: "Desde el asistente", agente: "Agente", interna: "Nota interna",
+  whatsapp_cliente: "WhatsApp", whatsapp_agente: "WhatsApp",
+};
+function tarjetaMensaje(m, u) {
+  const c = claseMensaje(m);
+  const como = c === "whatsapp_agente" ? (m.via === "whatsapp_manual" ? "desde el teléfono del ejecutivo" : "enviado por WhatsApp")
+    : c === "agente" && m.via === "correo" ? "enviado por correo"
+    : c === "cliente" && m.via === "web" ? "formulario de contacto" : "";
+  return `<li class="msj-mesa ${c}" data-mensaje="${c}">
+    <div class="meta"><b>${esc(m.author_name)}${m.author_id && m.author_id === u.id ? ` <span class="subtle">(usted)</span>` : ""}</b>
+      <span class="etq">${c.startsWith("whatsapp") ? ICONO_WA : ""}${ETIQ_CLASE_MSJ[c]}</span>
+      ${como ? `<span class="small subtle">${como}</span>` : ""}
+      <span class="right small subtle">${esc(fecha(ts(m)))}</span></div>
+    <div class="cuerpo">${esc(m.body)}</div></li>`;
+}
+
+const AVISO_REVISAR = {
+  precio: "menciona un precio", fecha: "menciona una fecha o un plazo", disponibilidad: "habla de existencias",
+  especificacion: "da un dato técnico o un porcentaje",
+};
+
+/** El redactor del personal: tres pestañas, predefinidas y sugerencias. */
+function redactorTicket(t, u) {
+  const cli = t.user_id ? usuario(t.user_id) : null;
+  const correo = cli ? cli.email : t.guest_email;
+  const movil = movilDelCaso(t);
+  const pestana = V.pestanaTicket[t.code] || (cli || correo ? "cliente" : movil ? "whatsapp" : "interna");
+  const texto = V.borradorTicket[t.code] || "";
+  const nombre = cli ? cli.name : t.guest_name || "el cliente";
+  const destino = pestana === "interna" ? "Solo la ve el equipo de Distrisel."
+    : pestana === "cliente" ? (cli ? `${nombre} la verá en su cuenta, y le avisamos por correo.`
+      : correo ? `Le llega a ${nombre} por correo (${correo}), porque no tiene cuenta.` : "Este caso no tiene correo ni cuenta: respóndale por WhatsApp.")
+    : movil ? `En esta demostración WhatsApp no está conectado: se abre su WhatsApp con el texto para ${movil}, y aquí queda registrado. En la plataforma, con Meta o Twilio configurados, sale desde el número de Distrisel.`
+      : "Este caso no tiene un móvil al que escribir por WhatsApp.";
+  const sinDestino = (pestana === "cliente" && !cli && !correo) || (pestana === "whatsapp" && !movil);
+  const q = V.buscarPredefinida.trim().toLowerCase();
+  const predefinidas = (E.predefinidas || []).slice().sort((a, b) => (b.usos || 0) - (a.usos || 0))
+    .filter((x) => !q || `${x.titulo} ${x.cuerpo}`.toLowerCase().includes(q));
+  const sug = V.sugerencias && V.sugerencias.codigo === t.code ? V.sugerencias.lista : null;
+
+  return `<div class="redactor" data-redactor>
+    <div class="pestanas" role="tablist" aria-label="Destino de la respuesta">
+      ${[["cliente", "Respuesta al cliente"], ["whatsapp", "WhatsApp"], ["interna", "Nota interna"]].map(([k, v]) =>
+        `<button type="button" role="tab" class="pestana ${k} ${pestana === k ? "activa" : ""}" aria-selected="${pestana === k}"
+          data-accion="pestana-ticket" data-pestana="${k}" data-codigo="${esc(t.code)}">${v}</button>`).join("")}
+    </div>
+    <form data-accion="responder-ticket" data-codigo="${esc(t.code)}" class="redactor-cuerpo">
+      <input type="hidden" name="modo" value="${pestana === "whatsapp" ? "whatsapp_manual" : pestana}">
+      <input type="hidden" name="predefinida" value="${esc(V.predefinidaUsada[t.code] || "")}">
+      <p class="small subtle" data-destino>${esc(destino)}</p>
+      <div class="row wrap gap-2" style="margin:.6rem 0">
+        <span style="position:relative">
+          <button type="button" class="btn btn-sm btn-contorno" data-accion="ver-predefinidas" data-abrir-predefinidas>Respuestas predefinidas</button>
+          ${V.verPredefinidas ? `<div class="predefinidas-pop" data-predefinidas>
+            <input type="search" data-buscar-predefinida data-foco="buscar-pre" value="${esc(V.buscarPredefinida)}" placeholder="Buscar respuesta predefinida…" aria-label="Buscar respuesta predefinida">
+            <div class="predefinidas-lista">${predefinidas.length ? predefinidas.map((x) => `
+              <button type="button" data-accion="usar-predefinida" data-id="${esc(x.id)}" data-codigo="${esc(t.code)}" data-predefinida="${esc(x.id)}">
+                <strong>${esc(x.titulo)}</strong><span>${esc(x.cuerpo)}</span></button>`).join("") : `<p class="small subtle" style="padding:.6rem">No hay ninguna con ese texto.</p>`}</div>
+          </div>` : ""}
+        </span>
+        <button type="button" class="btn btn-sm btn-contorno" data-accion="sugerir" data-codigo="${esc(t.code)}" data-sugerir>Sugerir respuesta</button>
+      </div>
+      ${sug ? `<div class="sugerencias" data-sugerencias>
+        <p class="small" style="color:var(--brand);font-weight:600">Respuestas sugeridas. Revise y adapte la que use: no se envía nada hasta que pulse enviar.</p>
+        ${sug.length ? sug.map((x, i) => `<div class="sugerencia" data-sugerencia="${esc(x.tipo)}">
+          <p class="origen">${esc(x.origen)}</p>
+          <p class="texto">${esc(x.texto)}</p>
+          ${x.revisar.length ? `<p class="small" style="color:var(--warn);font-weight:600" data-revisar>Revise antes de enviar: ${x.revisar.map((r) => AVISO_REVISAR[r] || r).join(" y ")} del otro caso.</p>` : ""}
+          <button type="button" class="btn btn-sm btn-contorno" data-accion="usar-sugerencia" data-i="${i}" data-usar>Usar esta respuesta</button>
+        </div>`).join("") : `<p class="small muted">No hay respuestas parecidas todavía. Pruebe con las predefinidas.</p>`}
+      </div>` : ""}
+      <textarea name="body" data-foco="respuesta" data-borrador="${esc(t.code)}" required rows="6" class="${pestana === "interna" ? "nota" : ""}"
+        placeholder="${pestana === "interna" ? "Nota para el equipo…" : pestana === "whatsapp" ? "Mensaje de WhatsApp…" : "Escriba su respuesta al cliente…"}"
+        ${sinDestino ? "disabled" : ""}>${esc(texto)}</textarea>
+      <div class="row wrap gap-2" style="justify-content:space-between;align-items:center;margin-top:.7rem">
+        <label class="row gap-1 small muted" style="align-items:center">Después de enviar
+          <select name="despues" style="width:auto">
+            <option value="">Dejar como está</option><option value="esperando_cliente">Esperando al cliente</option><option value="resuelto">Resuelto</option>
+          </select></label>
+        ${pestana === "whatsapp" && movil
+          ? `<a class="btn btn-wa" href="${esc(enlaceWhatsapp(movil, texto))}" target="_blank" rel="noopener noreferrer"
+               data-accion="whatsapp-manual" data-codigo="${esc(t.code)}" data-abrir-whatsapp>Abrir en WhatsApp y registrar</a>`
+          : `<button class="btn ${pestana === "interna" ? "btn-nota" : "btn-primario"}" type="submit" ${sinDestino ? "disabled" : ""} data-enviar>
+               ${pestana === "interna" ? "Guardar nota" : "Enviar al cliente"}</button>`}
+      </div>
+    </form>
+  </div>`;
+}
+
 /* ================================================= detalle de ticket (2 en 1) */
 
 function detalleTicket(t, esPersonal) {
@@ -2492,6 +2916,8 @@ function detalleTicket(t, esPersonal) {
   const cliente = t.user_id ? usuario(t.user_id) : null;
   const volver = esPersonal ? "/portal/tickets" : "/cuenta/tickets";
   const cerrado = ["resuelto", "cerrado"].includes(t.status);
+  const canal = MESA.canalDe(t);
+  const hilo = `<ol class="hilo-mesa" data-hilo>${msgs.map((m) => tarjetaMensaje(m, u)).join("")}</ol>`;
 
   const controles = esPersonal ? `
     <form class="panel" data-accion="ticket-estado" data-codigo="${esc(t.code)}">
@@ -2517,50 +2943,75 @@ function detalleTicket(t, esPersonal) {
       </div>
     </form>` : "";
 
+  const movil = movilDelCaso(t);
+  const fichaCliente = esPersonal ? `<div class="panel" data-cliente><div class="panel-cab"><h3>Cliente</h3></div>
+    <div class="panel-cuerpo"><dl class="ficha">
+      <div><dt>Nombre</dt><dd>${cliente ? `<a href="#" data-ruta="/portal/clientes/${esc(cliente.id)}">${esc(cliente.name)}</a>` : esc(t.guest_name || "Visitante")}</dd></div>
+      ${(cliente ? cliente.company : t.guest_company) ? `<div><dt>Empresa</dt><dd>${esc(cliente ? cliente.company : t.guest_company)}</dd></div>` : ""}
+      <div><dt>Correo</dt><dd class="small">${esc(cliente ? cliente.email : t.guest_email || "—")}</dd></div>
+      <div><dt>Teléfono</dt><dd class="mono small">${esc(movil || (cliente ? cliente.phone : t.guest_phone) || "—")}</dd></div>
+      <div><dt>Cuenta</dt><dd>${cliente ? "Cliente registrado" : "Sin cuenta"}</dd></div>
+    </dl></div></div>` : "";
+
   const ficha = `<div class="panel"><div class="panel-cab"><h3>Datos del caso</h3></div>
     <div class="panel-cuerpo"><dl class="ficha">
       <div><dt>Código</dt><dd class="mono">${esc(t.code)}</dd></div>
+      <div><dt>Canal</dt><dd>${insigniaCanal(t)}</dd></div>
       <div><dt>Categoría</dt><dd>${esc(t.category)}</dd></div>
       <div><dt>Prioridad</dt><dd>${badgePrioridad(t)}</dd></div>
-      <div><dt>Origen</dt><dd>${t.source === "chatbot" ? "Asistente virtual" : "Formulario web"}</dd></div>
       <div><dt>Creado</dt><dd>${esc(fecha(ts(t)))}</dd></div>
       <div><dt>Responsable</dt><dd>${t.assigned_to ? esc(nombreDe(t.assigned_to)) : "Sin asignar"}</dd></div>
-      ${esPersonal ? `<div><dt>Solicitante</dt><dd>${cliente ? `<a href="#" data-ruta="/portal/clientes/${esc(cliente.id)}">${esc(cliente.name)}</a>` : esc(t.guest_name || "Visitante")}</dd></div>
-      <div><dt>Correo</dt><dd class="small">${esc(cliente ? cliente.email : t.guest_email || "—")}</dd></div>` : ""}
     </dl></div></div>`;
+
+  const responder = esPersonal ? redactorTicket(t, u) : `
+    <form class="panel" data-accion="responder-ticket" data-codigo="${esc(t.code)}">
+      <div class="panel-cab"><h3>${cerrado ? "Reabrir con una respuesta" : "Responder"}</h3></div>
+      <div class="panel-cuerpo">
+        <textarea name="body" data-foco="respuesta" required placeholder="Escriba su mensaje…"></textarea>
+        <button class="btn btn-primario" type="submit" style="margin-top:.6rem">Enviar</button>
+        ${cerrado ? `<p class="small subtle" style="margin-top:.6rem">Al responder, el ticket vuelve a abrirse automáticamente.</p>` : ""}
+      </div>
+    </form>`;
 
   return `<p class="small subtle" style="margin-bottom:.75rem"><a href="#" data-ruta="${volver}">← Volver a la lista</a></p>
     <div class="row wrap gap-2" style="align-items:flex-start;margin-bottom:1.25rem">
       <div class="grow">
-        <span class="mono small subtle">${esc(t.code)}</span>
-        <h1 style="font-size:1.45rem;margin-top:.15rem">${esc(t.subject)}</h1>
+        <span class="row gap-1" style="align-items:center"><span class="mono small subtle">${esc(t.code)}</span> ${insigniaCanal(t)}
+          <span class="small subtle">${esc(MESA.CANALES[canal].descripcion)}</span></span>
+        <h1 style="font-size:1.45rem;margin-top:.25rem">${esc(t.subject)}</h1>
       </div>
       <div class="row gap-1">${badgeTicket(t)}${badgePrioridad(t)}</div>
     </div>
-    <div class="rejilla-2" style="align-items:start;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
-      <div class="stack gap-3">
-        <div class="hilo">
-          ${msgs.map((m) => `<div class="msj ${m.internal ? "interno" : m.author_id === u.id ? "propio" : ""}">
-            <div class="meta"><b>${esc(m.author_name)}</b>
-              <span>${esc(ETIQ_ROL[m.author_role] || "Visitante")}</span>
-              <span class="right">${esc(fecha(ts(m)))}</span>
-              ${m.internal ? `<span class="insignia i-warn">Nota interna</span>` : ""}</div>
-            <div class="cuerpo">${esc(m.body)}</div>
-          </div>`).join("")}
-        </div>
-        <form class="panel" data-accion="responder-ticket" data-codigo="${esc(t.code)}">
-          <div class="panel-cab"><h3>${cerrado && !esPersonal ? "Reabrir con una respuesta" : "Responder"}</h3></div>
-          <div class="panel-cuerpo">
-            <textarea name="body" data-foco="respuesta" required placeholder="${esPersonal ? "Escriba su respuesta al cliente…" : "Escriba su mensaje…"}"></textarea>
-            ${esPersonal ? `<div class="campo-linea" style="margin-top:.7rem">
-              <input type="checkbox" id="r-interna" name="internal"><label for="r-interna">Nota interna — el cliente no la ve</label></div>` : ""}
-            <button class="btn btn-primario" type="submit" style="margin-top:.6rem">Enviar</button>
-            ${!esPersonal && cerrado ? `<p class="small subtle" style="margin-top:.6rem">Al responder, el ticket vuelve a abrirse automáticamente.</p>` : ""}
-          </div>
-        </form>
-      </div>
-      <div class="stack gap-3">${ficha}${controles}</div>
+    <div class="rejilla-2" style="align-items:start;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+      <div class="stack gap-3">${hilo}${responder}</div>
+      <div class="stack gap-3">${fichaCliente}${ficha}${controles}</div>
     </div>`;
+}
+
+/* ------------------------------------------------ respuestas predefinidas -- */
+
+function portalRespuestas() {
+  const lista = (E.predefinidas || []).slice().sort((a, b) => (b.usos || 0) - (a.usos || 0) || a.titulo.localeCompare(b.titulo));
+  const formulario = (x) => `<form data-accion="guardar-predefinida" ${x ? `data-id="${esc(x.id)}"` : ""} data-formulario-predefinida="${x ? esc(x.id) : "nueva"}">
+      <div class="campo"><label for="pt-${x ? esc(x.id) : "nueva"}">Título</label>
+        <input id="pt-${x ? esc(x.id) : "nueva"}" name="titulo" required maxlength="80" value="${esc(x ? x.titulo : "")}"></div>
+      <div class="campo"><label for="pc-${x ? esc(x.id) : "nueva"}">Texto</label>
+        <textarea id="pc-${x ? esc(x.id) : "nueva"}" name="cuerpo" required rows="4">${esc(x ? x.cuerpo : "")}</textarea></div>
+      <button class="btn btn-primario btn-sm" type="submit">${x ? "Guardar cambios" : "Guardar respuesta"}</button>
+    </form>`;
+  return encabezadoPanel("Respuestas predefinidas",
+    "Textos que el equipo usa a menudo. En un ticket se eligen desde «Respuestas predefinidas», y aparecen entre las sugerencias cuando encajan con la consulta.") + `
+    <div class="panel" style="margin-bottom:1.1rem"><div class="panel-cab"><h3>Nueva respuesta</h3></div>
+      <div class="panel-cuerpo"><p class="small muted" style="margin-bottom:.7rem">Puede dejar huecos que se rellenan solos:
+        <code>{nombre}</code>, <code>{empresa}</code>, <code>{codigo}</code> (el del ticket) y <code>{ejecutivo}</code> (quien responde).</p>
+        ${formulario(null)}</div></div>
+    <div class="stack gap-2" data-lista-predefinidas>${lista.map((x) => `
+      <details class="panel" data-predefinida-fila="${esc(x.id)}"><summary class="panel-cab" style="cursor:pointer">
+        <h3>${esc(x.titulo)}</h3><span class="small subtle right">${x.usos === 1 ? "usada 1 vez" : `usada ${x.usos || 0} veces`}</span></summary>
+        <div class="panel-cuerpo"><p class="small" style="white-space:pre-wrap;margin-bottom:1rem">${esc(x.cuerpo)}</p>
+          ${formulario(x)}
+          <button class="btn btn-sm btn-sutil" style="margin-top:.5rem;color:var(--crit)" data-accion="borrar-predefinida" data-id="${esc(x.id)}">Borrar</button>
+        </div></details>`).join("")}</div>`;
 }
 
 /* ====================================================== portal de empleados */
@@ -2626,6 +3077,13 @@ function portalTickets(u) {
     lista = lista.filter((t) =>
       (t.subject + " " + t.code + " " + (t.guest_name || "") + " " + nombreDe(t.user_id)).toLowerCase().includes(q));
   }
+  if (f.canal) lista = lista.filter((t) => MESA.canalDe(t) === f.canal);
+  // Las cifras de la campana: cada una, su lista.
+  if (f.pendiente) {
+    const p = pendientesMesa(u);
+    const ids = new Set((f.pendiente === "whatsapp" ? p.whatsapp : p.esperan).map((t) => t.code));
+    lista = lista.filter((t) => ids.has(t.code));
+  }
   lista.sort(porFecha);
 
   const sel = (nombre, valor, opciones, etiqueta) => `
@@ -2634,8 +3092,13 @@ function portalTickets(u) {
         ${opciones.map(([v, t]) => `<option value="${esc(v)}" ${valor === v ? "selected" : ""}>${esc(t)}</option>`).join("")}
       </select></div>`;
 
-  return encabezadoPanel("Tickets", `${lista.length} de ${E.tickets.length} casos`) + `
+  return encabezadoPanel("Tickets", `${lista.length} de ${E.tickets.length} casos`,
+    `<button class="btn btn-sm btn-contorno" data-accion="simular-whatsapp" title="Solo en la demostración: en la plataforma llegan solos desde WhatsApp">Simular un WhatsApp entrante</button>`) + `
+    ${f.pendiente ? `<div class="aviso aviso-info" style="margin-bottom:1rem" data-filtro-pendiente>
+      ${f.pendiente === "whatsapp" ? "WhatsApp sin atender" : "Clientes esperando respuesta"}: ${lista.length}.
+      <a href="#" data-accion="limpiar-filtros">Ver todos</a></div>` : ""}
     <div class="panel" style="margin-bottom:1.1rem"><div class="panel-cuerpo row wrap gap-2" style="align-items:flex-end">
+      ${sel("canal", f.canal, [["", "Todos"], ...["portal", "contacto", "asistente", "whatsapp"].map((c) => [c, MESA.CANALES[c].nombre])], "Canal")}
       ${sel("estado", f.estado, [["", "Todos"], ["abiertos", "Sin cerrar"], ...Object.entries(ETIQ_ESTADO_TICKET)], "Estado")}
       ${sel("prioridad", f.prioridad, [["", "Todas"], ...Object.entries(ETIQ_PRIORIDAD)], "Prioridad")}
       ${sel("responsable", f.responsable, [["", "Cualquiera"], ["yo", "A mi cargo"], ["nadie", "Sin asignar"], ...equipo().map((e) => [e.id, e.name])], "Responsable")}
@@ -2649,7 +3112,7 @@ function portalTickets(u) {
         <tbody>${lista.map((t) => `<tr class="clic" data-ir="/portal/tickets/${esc(t.code)}">
           <td class="mono small">${esc(t.code)}</td>
           <td>${esc(t.subject)}<br><span class="small subtle">${esc(t.category)}</span></td>
-          <td class="small">${esc(t.user_id ? nombreDe(t.user_id) : t.guest_name || "Visitante")}${t.source === "chatbot" ? `<br><span class="insignia i-brand">Asistente</span>` : ""}</td>
+          <td class="small">${esc(t.user_id ? nombreDe(t.user_id) : t.guest_name || "Visitante")}<br>${insigniaCanal(t)}</td>
           <td>${badgePrioridad(t)}</td>
           <td>${badgeTicket(t)}</td>
           <td class="small">${t.assigned_to ? esc(nombreDe(t.assigned_to)) : `<span class="subtle">Sin asignar</span>`}</td>
@@ -3013,7 +3476,8 @@ function portalCliente(c) {
 function adminResumen() {
   const abiertos = E.tickets.filter((t) => ABIERTOS.includes(t.status));
   const pendientes = E.users.filter((u) => u.status === "pending");
-  const sinLeer = E.contact_messages.filter((m) => !m.handled);
+  // Los mensajes de la web son tickets del canal «contacto»: aquí, los abiertos.
+  const sinLeer = E.tickets.filter((t) => MESA.canalDe(t) === "contacto" && ABIERTOS.includes(t.status));
   const porCotizar = E.orders.filter((o) => o.status === "pendiente");
   const conversaciones = E.chats || [];
 
@@ -3035,7 +3499,8 @@ function adminResumen() {
         { ruta: "/portal/tickets", tickets: { estado: "abiertos" } })}
       ${baldosa(porCotizar.length, "Por cotizar", porCotizar.length ? "var(--warn)" : "",
         { ruta: "/portal/solicitudes", solicitudes: "pendiente" })}
-      ${baldosa(sinLeer.length, "Mensajes sin atender", sinLeer.length ? "var(--warn)" : "", "/admin/mensajes")}
+      ${baldosa(sinLeer.length, "Mensajes de la web abiertos", sinLeer.length ? "var(--warn)" : "",
+        { ruta: "/portal/tickets", tickets: { estado: "abiertos", canal: "contacto" } })}
       ${baldosa(conversaciones.length, "Conversaciones", "", "/admin/conversaciones")}
     </div>
     <div class="rejilla-2" style="align-items:start">
@@ -3285,10 +3750,10 @@ function adminProductos() {
       <div class="panel">
         <div class="panel-cab"><h3>Catálogo</h3></div>
         <div class="tabla-scroll"><table>
-          <thead><tr><th>Producto</th><th>Categoría</th><th>Mínimo</th><th>Visible</th><th></th></tr></thead>
+          <thead><tr><th>Producto</th><th>Sector</th><th>Mínimo</th><th>Visible</th><th></th></tr></thead>
           <tbody>${E.products.sort((a, b) => a.sort_order - b.sort_order).map((x) => `<tr>
             <td>${esc(x.name)}<br><span class="small subtle">${esc(x.tagline)}</span></td>
-            <td class="small">${esc(x.category)}</td>
+            <td class="small">${esc(sectorDe(x.sector)?.nombre || "Sin sector")}</td>
             <td class="num mono small">${fmtNum.format(x.min_order)}</td>
             <td>${insignia(x.active ? "En el sitio" : "Oculto", x.active ? "i-ok" : "i-idle")}</td>
             <td class="row gap-1">
@@ -3356,21 +3821,6 @@ function adminFaqs() {
 }
 const faqsOrdenadas = () => E.faqs.slice().sort((a, b) => a.sort_order - b.sort_order);
 
-function adminMensajes() {
-  const lista = E.contact_messages.slice().sort((a, b) => ts(b) - ts(a));
-  return encabezadoPanel("Mensajes del formulario web", "Lo que llega desde la página de contacto.") + `
-    <div class="stack gap-3">
-      ${lista.length ? lista.map((m) => `<div class="panel">
-        <div class="panel-cab">
-          <div class="grow"><h3>${esc(m.name)}${m.company ? ` · ${esc(m.company)}` : ""}</h3>
-            <span class="small subtle">${esc(m.email)}${m.phone ? " · " + esc(m.phone) : ""} · ${esc(relativo(ts(m)))}</span></div>
-          ${insignia(m.handled ? "Atendido" : "Pendiente", m.handled ? "i-ok" : "i-warn")}
-          <button class="btn btn-sm btn-contorno" data-accion="mensaje-atendido" data-id="${esc(m.id)}">${m.handled ? "Marcar pendiente" : "Marcar atendido"}</button>
-        </div>
-        <div class="panel-cuerpo"><p style="white-space:pre-wrap">${esc(m.message)}</p></div>
-      </div>`).join("") : `<div class="panel">${tablaVacia("No hay mensajes.")}</div>`}
-    </div>`;
-}
 
 function adminConversaciones() {
   const lista = (E.chats || []).slice().sort((a, b) => ts(b) - ts(a));
@@ -3626,8 +4076,8 @@ const equipo_ = () => E.users.filter((u) => u.role === "employee" || u.role === 
  */
 
 const PAGINAS_TRAFICO = [
-  ["/", 30], ["/productos", 16], ["/productos/diesel-2", 12], ["/productos/fuel-oil", 9],
-  ["/productos/mdo2-nacional", 8], ["/contacto", 8], ["/servicios", 6], ["/faq", 5],
+  ["/", 30], ["/productos", 16], ["/productos/diesel-2-industrial", 12], ["/productos/fuel-oil", 9],
+  ["/productos/diesel-2-nacional", 8], ["/contacto", 8], ["/servicios", 6], ["/faq", 5],
   ["/nosotros", 4], ["/ingresar", 3],
 ];
 const FUENTES_TRAFICO = [
@@ -3854,44 +4304,89 @@ function duracionTexto(seg) {
 
 /* ============================================================== mutaciones */
 
-function crearTicket({ user_id, guest_name, guest_email, subject, category, priority, source, body, autor }) {
+/**
+ * Abre un ticket por cualquier canal y avisa al equipo, como la plataforma: un
+ * ticket que nadie ve es peor que no tenerlo.
+ */
+function crearTicket({ user_id, guest_name, guest_email, guest_phone, guest_company, subject, category, priority, source, canal, via, body, autor }) {
   const codigo = siguienteCodigo("TK", E.tickets);
-  E.tickets.push({
+  const t = {
     id: codigo, code: codigo, user_id: user_id || null,
     guest_name: guest_name || null, guest_email: guest_email || null,
+    guest_phone: guest_phone || null, guest_company: guest_company || null,
     subject, category: category || "General", priority: priority || "media",
-    status: "abierto", source: source || "web", assigned_to: null,
+    status: "abierto", source: source || "web",
+    canal: canal || (source === "chatbot" ? "asistente" : "portal"), assigned_to: null,
     created_at: ahora(), updated_at: ahora(),
-  });
+  };
+  E.tickets.push(t);
   E.ticket_messages.push({
     id: idNuevo("msg"), ticket: codigo,
     author_id: user_id || null, author_name: autor || guest_name || "Visitante",
     author_role: user_id ? (usuario(user_id)?.role || "customer") : "visitor",
-    body, internal: 0, created_at: ahora(),
+    body, internal: 0, via: via || (t.canal === "asistente" ? "asistente" : "portal"), created_at: ahora(),
   });
-  bitacora("ticket.crear", "ticket", `${codigo} — ${subject}`);
+  bitacora("ticket.crear", "ticket", `${codigo} — ${MESA.CANALES[t.canal].nombre} — ${subject}`);
+  avisarPersonal({
+    evento: t.canal === "whatsapp" ? "whatsapp_nuevo" : "ticket_nuevo",
+    titulo: t.canal === "whatsapp"
+      ? `Nuevo WhatsApp de ${guest_name || "un cliente"} sin atender`
+      : `Nuevo ticket ${codigo} (${MESA.CANALES[t.canal].nombre})`,
+    cuerpo: subject.slice(0, 140),
+    enlace: `/portal/tickets/${codigo}`,
+  });
   guardar();
   return codigo;
 }
 
-function responderTicket(codigo, cuerpo, interna) {
+/**
+ * Una respuesta en un ticket. El personal elige por dónde sale —al cliente, por
+ * WhatsApp desde su teléfono o como nota interna— y cómo queda el ticket; el
+ * cliente solo responde. Avisa como la plataforma: al equipo cuando escribe el
+ * cliente, al cliente cuando le responden.
+ */
+function responderTicket(codigo, cuerpo, opciones = {}) {
   const t = E.tickets.find((x) => x.code === codigo);
   const u = yo();
   if (!t || !u) return;
+  const personal = u.role !== "customer";
+  const modo = personal ? (opciones.modo || "cliente") : "cliente";
+  const interna = modo === "interna";
+  const via = modo === "whatsapp_manual" ? "whatsapp_manual" : modo === "cliente" && personal && !t.user_id ? "correo" : "portal";
   E.ticket_messages.push({
     id: idNuevo("msg"), ticket: codigo, author_id: u.id, author_name: u.name,
-    author_role: u.role, body: cuerpo, internal: interna ? 1 : 0, created_at: ahora(),
+    author_role: u.role, body: cuerpo, internal: interna ? 1 : 0, via, created_at: ahora(),
   });
   // Si el cliente responde a un caso en espera o resuelto, vuelve a abrirse:
   // es lo que espera quien escribe.
   if (u.role === "customer" && ["esperando_cliente", "resuelto"].includes(t.status)) {
     t.status = "abierto";
-  } else if (u.role !== "customer" && !interna && t.status === "abierto") {
+  } else if (personal && !interna && t.status === "abierto") {
     t.status = "en_progreso";
     if (!t.assigned_to) t.assigned_to = u.id;
   }
+  if (personal && opciones.despues) t.status = opciones.despues;
   t.updated_at = ahora();
   delete t.updated_h;
+
+  if (!personal) {
+    avisarPersonal({
+      evento: "ticket_respuesta_cliente", titulo: `${u.name} respondió en ${t.code}`,
+      cuerpo: cuerpo.slice(0, 140), enlace: `/portal/tickets/${t.code}`,
+    }, t.assigned_to);
+  } else if (!interna && via !== "whatsapp_manual" && t.user_id) {
+    avisar(t.user_id, {
+      evento: "ticket_respuesta", titulo: `Distrisel respondió a su ticket ${t.code}`,
+      cuerpo: t.subject, enlace: `/cuenta/tickets/${t.code}`,
+    });
+  }
+  if (personal && opciones.predefinida) {
+    const pre = (E.predefinidas || []).find((x) => x.id === opciones.predefinida);
+    if (pre) pre.usos = (pre.usos || 0) + 1;
+  }
+  delete V.borradorTicket[codigo];
+  delete V.predefinidaUsada[codigo];
+  if (V.sugerencias && V.sugerencias.codigo === codigo) V.sugerencias = null;
   guardar();
 }
 
@@ -4070,14 +4565,87 @@ function accionClic(a, el, ev) {
       if (f) { f.active = f.active ? 0 : 1; guardar(); render(); }
       return true;
     }
-    case "mensaje-atendido": {
-      const m = E.contact_messages.find((x) => x.id === el.dataset.id);
-      if (m) { m.handled = m.handled ? 0 : 1; guardar(); render(); }
+    case "campana":
+      V.campanaAbierta = !V.campanaAbierta; render(); return true;
+    case "avisos-leidos":
+      if (u) for (const a of misAvisos(u)) a.leida = 1;
+      guardar(); render(); return true;
+    case "aviso-abrir": {
+      const a = (E.notificaciones || []).find((x) => x.id === el.dataset.id);
+      V.campanaAbierta = false;
+      if (a) { a.leida = 1; guardar(); }
+      if (a && a.enlace) ir(a.enlace); else render();
+      return true;
+    }
+    case "pendiente": {
+      // Cada cifra lleva a una lista que suma lo mismo.
+      const k = el.dataset.filtro;
+      V.campanaAbierta = false;
+      V.filtroTickets = k === "sin-asignar"
+        ? { ...SIN_FILTROS_TICKETS, estado: "abiertos", responsable: "nadie" }
+        : { ...SIN_FILTROS_TICKETS, pendiente: k };
+      ir("/portal/tickets");
+      return true;
+    }
+    case "pestana-ticket":
+      V.pestanaTicket[el.dataset.codigo] = el.dataset.pestana; render(); return true;
+    case "ver-predefinidas":
+      V.verPredefinidas = !V.verPredefinidas; V.buscarPredefinida = ""; render(); return true;
+    case "usar-predefinida": {
+      const pre = (E.predefinidas || []).find((x) => x.id === el.dataset.id);
+      const t = E.tickets.find((x) => x.code === el.dataset.codigo);
+      if (pre && t && u) {
+        V.borradorTicket[t.code] = MESA.personalizar(pre.cuerpo, datosCaso(t, u));
+        V.predefinidaUsada[t.code] = pre.id;
+      }
+      V.verPredefinidas = false; render(); return true;
+    }
+    case "sugerir": {
+      const t = E.tickets.find((x) => x.code === el.dataset.codigo);
+      if (t && u) V.sugerencias = { codigo: t.code, lista: sugerenciasPara(t, u) };
+      render(); return true;
+    }
+    case "usar-sugerencia": {
+      const s = V.sugerencias && V.sugerencias.lista[Number(el.dataset.i)];
+      if (s) {
+        V.borradorTicket[V.sugerencias.codigo] = s.texto;
+        if (s.predefinida) V.predefinidaUsada[V.sugerencias.codigo] = s.predefinida;
+        V.sugerencias = null;
+      }
+      render(); return true;
+    }
+    case "whatsapp-manual": {
+      // El enlace abre WhatsApp con el clic —por eso no se cancela— y el
+      // mensaje queda registrado en el hilo.
+      const t = E.tickets.find((x) => x.code === el.dataset.codigo);
+      const caja = document.querySelector(`textarea[data-borrador="${el.dataset.codigo}"]`);
+      const texto = caja ? caja.value.trim() : "";
+      if (!t || !texto) { ev.preventDefault(); return true; }
+      el.href = enlaceWhatsapp(movilDelCaso(t), texto);
+      const despues = document.querySelector('select[name="despues"]');
+      responderTicket(t.code, texto, { modo: "whatsapp_manual", despues: despues ? despues.value : "" });
+      setTimeout(() => { render(); brindis("Registrado en el hilo como enviado por WhatsApp"); }, 0);
+      return false;
+    }
+    case "simular-whatsapp": {
+      simularWhatsapp();
+      render(); brindis("Llegó un WhatsApp de prueba: mire la campana");
+      return true;
+    }
+    case "borrar-predefinida": {
+      E.predefinidas = (E.predefinidas || []).filter((x) => x.id !== el.dataset.id);
+      bitacora("predefinida.borrar", "predefinida", el.dataset.id);
+      guardar(); render(); brindis("Respuesta borrada");
       return true;
     }
     default: return false;
   }
 }
+
+/* Fuera de la campana, un clic la cierra. */
+document.addEventListener("click", (ev) => {
+  if (V.campanaAbierta && !ev.target.closest(".campana")) { V.campanaAbierta = false; render(); }
+}, true);
 
 document.addEventListener("submit", async (ev) => {
   const form = ev.target.closest("form[data-accion]");
@@ -4161,13 +4729,16 @@ document.addEventListener("submit", async (ev) => {
       return;
     }
     case "contacto": {
-      E.contact_messages.unshift({
-        id: idNuevo("cm"), name: d.name, email: d.email, phone: d.phone,
-        company: d.company, message: d.message, handled: 0, created_at: ahora(),
+      // Un mensaje de la web es un ticket más, en la misma cola que los demás canales.
+      const resumen = d.message.replace(/\s+/g, " ").trim();
+      const codigo = crearTicket({
+        guest_name: d.name, guest_email: d.email, guest_phone: d.phone || null, guest_company: d.company || null,
+        subject: resumen.length > 80 ? `${resumen.slice(0, 77)}…` : resumen,
+        category: "General", priority: "media", source: "web", canal: "contacto", via: "web",
+        body: d.message, autor: d.name,
       });
-      bitacora("contacto.recibir", "contact_message", `${d.name} — ${d.company || d.email}`);
-      guardar(); form.reset();
-      brindis("Mensaje enviado. Lo verá el administrador de la demostración.");
+      form.reset();
+      brindis(`Mensaje enviado. Llega al equipo como el ticket ${codigo}.`);
       return;
     }
     case "nueva-venta": {
@@ -4224,16 +4795,31 @@ document.addEventListener("submit", async (ev) => {
       return;
     }
     case "responder-ticket": {
-      responderTicket(form.dataset.codigo, d.body, !!d.internal);
+      responderTicket(form.dataset.codigo, d.body, { modo: d.modo, despues: d.despues, predefinida: d.predefinida });
       render();
-      brindis(d.internal ? "Nota interna guardada" : "Respuesta enviada");
+      brindis(d.modo === "interna" ? "Nota interna guardada" : "Respuesta enviada");
+      return;
+    }
+    case "guardar-predefinida": {
+      if (!u || u.role === "customer") return;
+      E.predefinidas ||= [];
+      const existente = form.dataset.id && E.predefinidas.find((x) => x.id === form.dataset.id);
+      if (existente) { existente.titulo = d.titulo.trim(); existente.cuerpo = d.cuerpo.trim(); existente.updated_at = ahora(); }
+      else E.predefinidas.push({ id: idNuevo("pre"), titulo: d.titulo.trim(), cuerpo: d.cuerpo.trim(), usos: 0, created_at: ahora() });
+      bitacora(existente ? "predefinida.editar" : "predefinida.crear", "predefinida", d.titulo.trim());
+      guardar(); render(); brindis(existente ? "Cambios guardados" : "Respuesta guardada");
       return;
     }
     case "ticket-estado": {
       const t = E.tickets.find((x) => x.code === form.dataset.codigo);
       if (t) {
+        const antes = t.assigned_to;
         t.status = d.status; t.priority = d.priority;
         t.assigned_to = d.assigned_to || null;
+        // A quien le asignan un caso se le avisa, salvo que se lo asigne a sí mismo.
+        if (t.assigned_to && t.assigned_to !== antes && u && t.assigned_to !== u.id) {
+          avisar(t.assigned_to, { evento: "ticket_asignado", titulo: `${u.name} le asignó ${t.code}`, cuerpo: t.subject, enlace: `/portal/tickets/${t.code}` });
+        }
         t.updated_at = ahora(); delete t.updated_h;
         bitacora("ticket.actualizar", "ticket", `${t.code} → ${ETIQ_ESTADO_TICKET[t.status]}`);
         guardar(); render(); brindis("Ticket actualizado");
@@ -4457,6 +5043,11 @@ function refrescarTotalVenta() {
 
 document.addEventListener("input", (ev) => {
   const el = ev.target;
+  if (el.dataset && el.dataset.borrador) V.borradorTicket[el.dataset.borrador] = el.value;
+  if (el.dataset && "buscarPredefinida" in el.dataset) {
+    V.buscarPredefinida = el.value;
+    render();
+  }
   if (el.name === "quantity" || el.name === "unit_price") refrescarTotalVenta();
   if (el.dataset && el.dataset.filtro === "texto") {
     V.filtroTickets.texto = el.value;
@@ -4629,10 +5220,12 @@ ${quien}
 Tu trabajo tiene tres partes:
 
 1. Responder preguntas sobre la empresa, los productos y el proceso para ser cliente, usando la base de conocimiento de más abajo.
-2. Recomendar el combustible adecuado. Para hacerlo bien necesitas saber el sector y el uso —caldera, motor marino, generación eléctrica, transporte—, así que pregunta lo que falte antes de recomendar.
+2. Recomendar el combustible adecuado. Para hacerlo bien necesitas saber el sector y el uso —caldera, camaronera, motor marino, flota pesquera o atunera, generación eléctrica—, así que pregunta lo que falte antes de recomendar. Distrisel vende a dos sectores, industrial y naviero, y no a flotas de transporte pesado.
 3. Derivar a una persona del equipo con la herramienta crear_ticket_soporte.
 
 Crea un ticket cuando la consulta necesite a alguien del equipo: precios y cotizaciones concretas, estado de un pedido o despacho, reclamos, problemas de facturación, revisión de documentación, o cuando la persona pida hablar con un humano. También cuando la respuesta no esté en tu base de conocimiento. Antes de crear el ticket avisa que vas a derivar el caso, y después confirma el código que recibiste.
+
+Cuando un visitante pregunte cómo hacerse cliente, explica el proceso y nada más: la página añade sola, al final de tu respuesta, la pregunta de si quiere solicitar la cuenta, con un botón. No la repitas.
 
 Solo atiendes consultas sobre Distrisel: sus productos, servicios, cotizaciones, pedidos, despachos, facturación, documentación y soporte. Si te piden cualquier otra cosa —cultura general, escritura creativa, programación, traducciones, tareas, consejos personales—, di con amabilidad que solo puedes ayudar con consultas de Distrisel. No hagas la tarea ajena ni en parte.
 
@@ -4730,10 +5323,15 @@ const PIDE_PERSONA =
   /(ejecutiv|humano|persona|asesor|agente|vendedor|comercial|llam|contact|cotiza|precio|presupuest)/;
 
 /** Palabras del equipo o del sector que apuntan a un producto concreto. */
+// En orden: lo más concreto primero, o «flota atunera» acabaría en el diesel
+// naviero general por decir «flota».
 const PISTAS_PRODUCTO = [
+  { slug: "diesel-2-atunero", claves: /(atun)/ },
+  { slug: "diesel-2-pesquero", claves: /(pesquer|pesca)/ },
+  { slug: "diesel-2-camaronero", claves: /(camaron|piscina|aireador)/ },
   { slug: "fuel-oil", claves: /(caldera|calder|vapor|cementer|cemento|ingenio|azucar|horno|industrial|industria)/ },
-  { slug: "mdo2-nacional", claves: /(barco|buque|nave|embarcac|pesquer|remolcador|gabarra|marino|maritim|cabotaje|muelle|puerto)/ },
-  { slug: "diesel-2", claves: /(camion|flota|transporte|generador|grupo electrogeno|motor|planta electrica|maquinaria)/ },
+  { slug: "diesel-2-nacional", claves: /(barco|buque|nave|embarcac|remolcador|gabarra|marino|maritim|cabotaje|muelle|puerto)/ },
+  { slug: "diesel-2-industrial", claves: /(generador|grupo electrogeno|motor|planta electrica|maquinaria)/ },
 ];
 
 /**
@@ -4761,7 +5359,7 @@ function responderBasico(consulta) {
     const p = producto(pista.slug);
     if (p && p.active) {
       return {
-        texto: `Para ese uso lo habitual es ${p.name}: ${p.summary}\n\nEl volumen minimo referencial es de ${cantidad(p.min_order, p.unit)}. ¿Quiere que un ejecutivo le prepare una cotizacion?`,
+        texto: `Para ese uso lo habitual es ${p.name}: ${p.summary}\n\n${p.min_order > 0 ? `El volumen minimo referencial es de ${cantidad(p.min_order, p.unit)}.` : "El volumen se acuerda al cotizar."} ¿Quiere que un ejecutivo le prepare una cotizacion?`,
         derivar: true,
       };
     }
@@ -4810,6 +5408,14 @@ async function enviarChat(texto) {
   if (!texto.trim() || C.pensando) return;
   C.mensajes.push({ rol: "user", texto: texto.trim() });
   C.borrador = "";
+  // La invitación es de un solo mensaje: la siguiente pregunta la retira.
+  C.ofrecerCuenta = false;
+  // Como en la plataforma: a quien pregunta cómo hacerse cliente se le
+  // contesta y, al final, se le pregunta si quiere solicitarlo. Solo a un
+  // visitante —quien ha entrado ya tiene cuenta— y con las solicitudes de
+  // cuenta abiertas en los ajustes.
+  const ofrecer = !yo() && Boolean(E.settings.registration_open) && ASISTENTE.quiereSerCliente(texto);
+  const conOferta = (t) => (ofrecer ? `${t}\n\n${ASISTENTE.PREGUNTA_SER_CLIENTE}` : t);
 
   // La misma primera barrera que la plataforma: lo ajeno y los intentos de
   // cambiar las reglas se contestan aquí, y no se le vuelven a enviar a la IA.
@@ -4834,7 +5440,8 @@ async function enviarChat(texto) {
 
   if (!sample) {
     const r = responderBasico(texto);
-    C.mensajes.push({ rol: "assistant", texto: r.texto });
+    C.mensajes.push({ rol: "assistant", texto: conOferta(r.texto) });
+    C.ofrecerCuenta = ofrecer;
     // Derivar es la parte que no se puede fingir: crea un ticket de verdad,
     // con la transcripción adjunta, igual que la versión con IA.
     C.ofrecerDerivar = r.derivar;
@@ -4874,16 +5481,21 @@ async function enviarChat(texto) {
     const final = revisado((res.text || "") + "\n");
     C.mensajes[indice].texto = final.problema
       ? (final.bueno.trim() ? final.bueno.trim() + "\n\n" : "") + ASISTENTE.respuestaSegura(final.problema)
-      : final.bueno.trim() || respuestaLocal(texto);
+      : conOferta(final.bueno.trim() || respuestaLocal(texto));
     if (final.problema) C.ofrecerDerivar = true;
+    else C.ofrecerCuenta = ofrecer;
   } catch (e) {
     const codigo = e && e.code;
     if (e && e.text) C.mensajes[indice].texto = e.text;
     else if (codigo === "rate_limited") C.mensajes[indice].texto = "Estoy recibiendo muchas consultas ahora mismo. Inténtelo de nuevo en un minuto, por favor.";
     else if (codigo === "not_granted" || codigo === "capability_disabled") {
       sampleNS = null; C.motor = "basico";
-      C.mensajes[indice].texto = respuestaLocal(texto);
-    } else C.mensajes[indice].texto = respuestaLocal(texto);
+      C.mensajes[indice].texto = conOferta(respuestaLocal(texto));
+      C.ofrecerCuenta = ofrecer;
+    } else {
+      C.mensajes[indice].texto = conOferta(respuestaLocal(texto));
+      C.ofrecerCuenta = ofrecer;
+    }
   } finally {
     C.pensando = false;
     guardarConversacion();
@@ -4935,6 +5547,11 @@ function pintarChat() {
           ? `<div class="burbuja sistema">${esc(m.texto)}${C.ticketCreado ? ` · <a href="#" data-ruta="${yo() && yo().role === "customer" ? "/cuenta" : "/portal"}/tickets/${esc(C.ticketCreado)}">ver el ticket</a>` : ""}</div>`
           : `<div class="burbuja ${m.rol === "user" ? "yo" : "bot"}">${m.texto ? esc(m.texto) : `<span class="escribiendo"><i></i><i></i><i></i></span>`}</div>`
       ).join("")}
+      ${C.ofrecerCuenta && !C.pensando && !yo()
+        ? `<div class="row gap-2" data-oferta-cuenta style="align-self:flex-start;flex-wrap:wrap">
+            <button class="btn btn-primario btn-sm" data-accion="chat-ser-cliente">Sí, quiero ser cliente</button>
+            <button class="btn btn-sutil btn-sm" data-accion="chat-no-cliente">Ahora no</button>
+          </div>` : ""}
       ${C.ofrecerDerivar && !C.pidiendoDatos
         ? `<button class="btn btn-primario btn-sm" data-accion="chat-derivar" style="align-self:flex-start">Derivar a un ejecutivo</button>` : ""}
       ${C.pidiendoDatos ? `<form class="chat-datos" data-accion="chat-datos">
@@ -4966,6 +5583,25 @@ document.addEventListener("click", (ev) => {
   if (a === "chat-abrir") { ev.preventDefault(); abrirChat(); }
   else if (a === "chat-cerrar") { ev.preventDefault(); C.abierto = false; pintarChat(); }
   else if (a === "chat-sugerencia") { ev.preventDefault(); enviarChat(el.dataset.texto); }
+  else if (a === "chat-ser-cliente") {
+    // La demostración no tiene formulario de registro: la solicitud llega por
+    // el contacto, que ya trae escrito para qué es y los requisitos al lado.
+    ev.preventDefault();
+    C.ofrecerCuenta = false;
+    C.abierto = false;
+    pintarChat();
+    V.mensajeContacto = "Quisiera solicitar mi cuenta de cliente de Distrisel.";
+    ir("/contacto");
+  } else if (a === "chat-no-cliente") {
+    ev.preventDefault();
+    C.ofrecerCuenta = false;
+    C.mensajes.push({
+      rol: "assistant",
+      texto: "De acuerdo. Cuando quiera hacerlo, escríbanos desde Contacto y le indicamos los requisitos.",
+    });
+    guardarConversacion();
+    pintarChat();
+  }
   else if (a === "chat-derivar") {
     ev.preventDefault();
     C.ofrecerDerivar = false;

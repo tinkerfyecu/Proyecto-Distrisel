@@ -132,18 +132,20 @@ async function rellenarContacto(p) {
   await p.fill('input[name="email"]', "andres.contacto@ejemplo.ec");
   await p.fill('textarea[name="message"]', "Quisiera información sobre volúmenes mínimos de Fuel Oil.");
 }
-const mensajesAntes = fila("SELECT COUNT(*) AS n FROM contact_messages").n;
+// Un mensaje de la web es un ticket del canal «contacto» (antes, contact_messages).
+const mensajesWeb = () => fila("SELECT COUNT(*) AS n FROM tickets WHERE canal = 'contacto'").n;
+const mensajesAntes = mensajesWeb();
 await rellenarContacto(contacto);
 await sinRequired(contacto);
 await contacto.click('button:has-text("Enviar mensaje")');
 await contacto.waitForTimeout(1000);
-ok(fila("SELECT COUNT(*) AS n FROM contact_messages").n === mensajesAntes,
+ok(mensajesWeb() === mensajesAntes,
    "el formulario de contacto tampoco guarda nada sin autorización");
 await rellenarContacto(contacto);
 await contacto.check('input[name="aceptaPolitica"]');
 await contacto.click('button:has-text("Enviar mensaje")');
 await contacto.waitForTimeout(1000);
-ok(fila("SELECT COUNT(*) AS n FROM contact_messages").n === mensajesAntes + 1
+ok(mensajesWeb() === mensajesAntes + 1
    && Boolean(fila("SELECT 1 FROM consentimientos WHERE correo = 'andres.contacto@ejemplo.ec' AND finalidad = 'contacto'")),
    "con ella, guarda el mensaje y la constancia");
 
@@ -274,6 +276,16 @@ escritura.prepare(
   `INSERT INTO contact_messages (name, email, message, handled, created_at)
    VALUES ('Antiguo', 'antiguo@ejemplo.ec', 'Mensaje de hace años', 1, datetime('now', '-800 days'))`,
 ).run();
+// Los de ahora son tickets del canal «contacto»: el resuelto hace años se va con
+// sus mensajes; uno igual de viejo pero todavía abierto, no.
+const ticketWeb = (codigo, estado) => Number(escritura.prepare(
+  `INSERT INTO tickets (code, guest_name, guest_email, subject, status, source, canal, created_at, updated_at, closed_at)
+   VALUES (?, 'Antigua', 'antigua@ejemplo.ec', 'Consulta de hace años', ?, 'web', 'contacto',
+           datetime('now', '-800 days'), datetime('now', '-800 days'), CASE WHEN ? = 'resuelto' THEN datetime('now', '-800 days') END)`,
+).run(codigo, estado, estado).lastInsertRowid);
+const webVieja = ticketWeb("TK-2024-9001", "resuelto");
+const webAbierta = ticketWeb("TK-2024-9002", "abierto");
+escritura.prepare("INSERT INTO ticket_messages (ticket_id, author_name, author_role, body, via) VALUES (?, 'Antigua', 'visitor', 'hola', 'web')").run(webVieja);
 escritura.close();
 await admin.goto(BASE + "/admin/privacidad");
 await admin.click('button:has-text("Limpiar ahora")');
@@ -283,6 +295,9 @@ ok(!fila("SELECT 1 FROM page_views WHERE view_id = 'vieja-1'") && Boolean(fila("
 ok(!fila("SELECT 1 FROM chat_conversations WHERE id = ?", vieja) && !fila("SELECT 1 FROM chat_messages WHERE conversation_id = ?", vieja),
    "las conversaciones viejas del asistente, con sus mensajes");
 ok(!fila("SELECT 1 FROM contact_messages WHERE email = 'antiguo@ejemplo.ec'"), "y los mensajes de contacto viejos ya atendidos");
+ok(!fila("SELECT 1 FROM tickets WHERE id = ?", webVieja) && !fila("SELECT 1 FROM ticket_messages WHERE ticket_id = ?", webVieja)
+   && Boolean(fila("SELECT 1 FROM tickets WHERE id = ?", webAbierta)),
+   `también los que ya son tickets de la web: resueltos hace más de ${CONSERVACION.contactoMeses} meses se borran con su hilo; uno abierto se queda`);
 ok((await admin.innerText("[data-ultima-purga]")).includes("Última limpieza"), "con la última limpieza a la vista");
 
 /* ==================================================== no medirme === */

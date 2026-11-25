@@ -50,7 +50,13 @@ export default async function CuentaLayout({
   ];
 
   return (
-    <DashboardShell user={user} areaLabel="Portal de clientes" nav={nav} inactividadSegundos={INACTIVIDAD_SEGUNDOS}>
+    <DashboardShell
+      user={user}
+      areaLabel="Portal de clientes"
+      nav={nav}
+      inactividadSegundos={INACTIVIDAD_SEGUNDOS}
+      campana={{ sinLeer: sinLeer(user.id), todos: "/cuenta/notificaciones" }}
+    >
       {children}
     </DashboardShell>
   );

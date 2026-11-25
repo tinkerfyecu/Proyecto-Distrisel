@@ -12,7 +12,7 @@ export function CentroAvisos({ avisos }: { avisos: Notificacion[] }) {
     <div className="mx-auto max-w-3xl">
       <PageHeader
         title="Avisos"
-        description="Lo que cambió en sus cotizaciones y pedidos. Los mismos avisos van por correo, sin precios."
+        description="Lo que pasó en sus tickets, cotizaciones y pedidos. Los mismos avisos van por correo, sin precios."
         actions={
           sinLeer > 0 ? (
             <form action={marcarLeidasAction}>
@@ -22,7 +22,7 @@ export function CentroAvisos({ avisos }: { avisos: Notificacion[] }) {
         }
       />
       {avisos.length === 0 ? (
-        <EmptyState icon={<Icon name="mensajes" />} title="Sin avisos" description="Aquí aparecerá lo que cambie en sus cotizaciones y pedidos." />
+        <EmptyState icon={<Icon name="mensajes" />} title="Sin avisos" description="Aquí aparecerá lo que pase en sus tickets, cotizaciones y pedidos." />
       ) : (
         <ul className="space-y-2" data-avisos>
           {avisos.map((a) => (

@@ -77,7 +77,7 @@ const HTML = `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
     /* Margen generoso: algunos previsualizadores recortan los bordes. */
     padding: 74px 86px 66px;
   }
-  h1 { font-size: 58px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; max-width: 17ch; }
+  h1 { font-size: 52px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; max-width: 24ch; }
   h1 em { font-style: normal; color: ${AMBAR}; }
   .pie { display: flex; align-items: flex-end; justify-content: space-between; gap: 40px; }
   .productos { display: flex; gap: 14px; flex-wrap: wrap; }
@@ -90,12 +90,12 @@ const HTML = `<!doctype html><html lang="es"><head><meta charset="utf-8"><style>
   .lugar strong { display: block; color: ${TINTA}; font-weight: 600; }
 </style></head><body>
   <div>${LOGO}</div>
-  <h1>Combustible para la <em>industria</em> y el <em>mar</em> del Ecuador</h1>
+  <h1>Combustible para el sector <em>industrial</em> y <em>naviero</em> nacional del Ecuador</h1>
   <div class="pie">
     <div class="productos">
       <span class="producto">Diesel 2</span>
-      <span class="producto">Fuel Oil No.&nbsp;4</span>
-      <span class="producto">MDO2 Nacional</span>
+      <span class="producto">Fuel Oil</span>
+      <span class="producto">Diesel Naviero Nacional</span>
     </div>
     <div class="lugar"><strong>Guayaquil · Ecuador</strong>Asesoría técnica y despacho</div>
   </div>
