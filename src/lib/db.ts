@@ -212,17 +212,23 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL
 );
 
--- ------------------------------------------- fotografías de los equipos --
+-- ----------------------------------------------- imágenes del sitio --
 -- Viven en la base y no en el disco por dos razones: de la carpeta public solo
 -- se publica lo que había al compilar, así que una foto subida después no se
 -- vería; y aquí viajan con el volumen de datos, de modo que sobreviven a un
--- despliegue igual que los pedidos. La clave es la del equipo en la portada.
+-- despliegue igual que los pedidos. La clave es la del hueco que sustituye
+-- (src/lib/imagenes.ts): la del equipo, sector-industrial, producto-7... La
+-- tabla conserva el nombre de cuando solo guardaba los equipos de la portada.
+-- La etiqueta solo se ve en administración; la descripción es el texto
+-- alternativo que leen los lectores de pantalla.
 CREATE TABLE IF NOT EXISTS equipment_photos (
-  key        TEXT    PRIMARY KEY,
-  mime       TEXT    NOT NULL DEFAULT 'image/jpeg',
-  bytes      BLOB    NOT NULL,
-  updated_at TEXT    NOT NULL DEFAULT (datetime('now')),
-  updated_by TEXT    NOT NULL DEFAULT 'sistema'
+  key         TEXT    PRIMARY KEY,
+  mime        TEXT    NOT NULL DEFAULT 'image/jpeg',
+  bytes       BLOB    NOT NULL,
+  updated_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_by  TEXT    NOT NULL DEFAULT 'sistema',
+  etiqueta    TEXT,
+  descripcion TEXT
 );
 
 -- --------------------------------------------------- segundo factor (TOTP) --
@@ -659,6 +665,88 @@ CREATE TABLE IF NOT EXISTS correos_salientes (
   creado            TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_correos_estado ON correos_salientes(estado);
+
+-- El estado del sistema (src/lib/estado). Una fila por servicio con lo ultimo
+-- que se sabe de el: lo anota cada llamada de verdad, sin llamadas de prueba.
+CREATE TABLE IF NOT EXISTS servicios_estado (
+  servicio        TEXT    PRIMARY KEY,
+  estado          TEXT    NOT NULL DEFAULT 'desactivado',
+  desde           TEXT    NOT NULL DEFAULT (datetime('now')),
+  detalle         TEXT,
+  ultimo_exito    TEXT,
+  ultimo_fallo    TEXT,
+  fallos_seguidos INTEGER NOT NULL DEFAULT 0,
+  ultimo_error    TEXT,
+  incidente_id    INTEGER,
+  ultimo_aviso    TEXT,
+  comprobado      TEXT
+);
+
+-- Cada vez que un servicio empeora se abre un incidente; se cierra al volver.
+CREATE TABLE IF NOT EXISTS incidentes (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  servicio    TEXT    NOT NULL,
+  nombre      TEXT    NOT NULL,
+  estado      TEXT    NOT NULL,
+  inicio      TEXT    NOT NULL DEFAULT (datetime('now')),
+  fin         TEXT,
+  detalle     TEXT,
+  avisado     INTEGER NOT NULL DEFAULT 0,
+  avisado_fin INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_incidentes_servicio ON incidentes(servicio, fin);
+
+-- A quien se avisa de las caidas y las recuperaciones, y de que.
+CREATE TABLE IF NOT EXISTS alertas_destinatarios (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  nombre         TEXT    NOT NULL,
+  correo         TEXT,
+  telefono       TEXT,
+  por_correo     INTEGER NOT NULL DEFAULT 1,
+  por_whatsapp   INTEGER NOT NULL DEFAULT 0,
+  caidas         INTEGER NOT NULL DEFAULT 1,
+  degradados     INTEGER NOT NULL DEFAULT 0,
+  recuperaciones INTEGER NOT NULL DEFAULT 1,
+  activo         INTEGER NOT NULL DEFAULT 1,
+  creado         TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Los avisos por enviar y enviados. La clave (tipo, incidente, canal,
+-- destinatario) es unica: repetir la pasada no repite el aviso.
+CREATE TABLE IF NOT EXISTS alertas_envios (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  clave           TEXT    NOT NULL UNIQUE,
+  destinatario_id INTEGER NOT NULL REFERENCES alertas_destinatarios(id) ON DELETE CASCADE,
+  incidente_id    INTEGER,
+  canal           TEXT    NOT NULL CHECK (canal IN ('correo','whatsapp')),
+  aviso           TEXT    NOT NULL,
+  servicio        TEXT    NOT NULL,
+  detalle         TEXT,
+  estado          TEXT    NOT NULL DEFAULT 'pendiente'
+                  CHECK (estado IN ('pendiente','enviando','enviado','error')),
+  intentos        INTEGER NOT NULL DEFAULT 0,
+  error           TEXT,
+  siguiente       TEXT    NOT NULL DEFAULT (datetime('now')),
+  enviado         TEXT,
+  creado          TEXT    NOT NULL DEFAULT (datetime('now')),
+  actualizado     TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_alertas_envios_estado ON alertas_envios(estado, siguiente);
+CREATE INDEX IF NOT EXISTS idx_alertas_envios_destinatario ON alertas_envios(destinatario_id, creado);
+
+-- Cada numero de WhatsApp que escribio es un contacto, uno solo: el telefono es
+-- unico. No es una cuenta; lo une a una (user_id) una persona del equipo. Si
+-- pidio la baja (baja_el), no se le escribe por WhatsApp.
+CREATE TABLE IF NOT EXISTS whatsapp_contactos (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  telefono        TEXT    NOT NULL UNIQUE,
+  nombre_perfil   TEXT,
+  user_id         INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  baja_el         TEXT,
+  ultimo_entrante TEXT,
+  creado          TEXT    NOT NULL DEFAULT (datetime('now')),
+  actualizado     TEXT    NOT NULL DEFAULT (datetime('now'))
+);
 `;
 
 /**
@@ -681,6 +769,11 @@ const COLUMNAS_AÑADIDAS: { tabla: string; columna: string; definicion: string }
   // fija en el primer ingreso, no al crear la cuenta: lo que se quiere es dar
   // margen a quien empieza, no a una cuenta que nadie ha usado todavía.
   { tabla: "users", columna: "segundo_factor_plazo_hasta", definicion: "TEXT" },
+  // Desde cuándo valen los equipos recordados («no volver a pedirlo en este
+  // equipo»). Se mueve al quitar o reiniciar un método del segundo factor: si
+  // alguien lo quita porque se lo robaron, el equipo del ladrón deja de saltarse
+  // el código. Cambiar la contraseña hace lo mismo con password_changed_at.
+  { tabla: "users", columna: "dispositivos_desde", definicion: "TEXT" },
   // Si quien conversó con el asistente aceptó que la conversación la procese
   // un proveedor de IA fuera del país (artículo 60.2 de la LOPDP).
   { tabla: "chat_conversations", columna: "consentimiento_ia", definicion: "INTEGER NOT NULL DEFAULT 0" },
@@ -747,6 +840,24 @@ const COLUMNAS_AÑADIDAS: { tabla: string; columna: string; definicion: string }
   { tabla: "ticket_messages", columna: "externo_id", definicion: "TEXT" },
   // Un mensaje del formulario de contacto pasa a ser un ticket; esto dice cuál.
   { tabla: "contact_messages", columna: "ticket_id", definicion: "INTEGER" },
+  // Cuándo reintentar un envío a Listo Soft que falló. Antes se reintentaba en
+  // cada pasada, y con la pasada de cada minuto del estado del sistema los cinco
+  // intentos se gastaban en cinco minutos contra un sistema caído.
+  { tabla: "integracion_eventos", columna: "siguiente_intento", definicion: "TEXT" },
+  // El estado de entrega de cada WhatsApp que manda el equipo (src/lib/whatsapp/
+  // estados.ts): la cola de envío vive en los mismos mensajes, no en otra tabla.
+  { tabla: "ticket_messages", columna: "entrega", definicion: "TEXT" },
+  { tabla: "ticket_messages", columna: "entrega_detalle", definicion: "TEXT" },
+  { tabla: "ticket_messages", columna: "entrega_intentos", definicion: "INTEGER NOT NULL DEFAULT 0" },
+  { tabla: "ticket_messages", columna: "entrega_siguiente", definicion: "TEXT" },
+  { tabla: "ticket_messages", columna: "entrega_el", definicion: "TEXT" },
+  // WhatsApp exige que quien recibe mensajes de una empresa haya dicho que sí:
+  // cuándo lo anotó administración para cada destinatario de los avisos.
+  { tabla: "alertas_destinatarios", columna: "whatsapp_consentido_el", definicion: "TEXT" },
+  // Las imágenes del sitio llevan un nombre para reconocerlas en administración
+  // y una descripción para los lectores de pantalla.
+  { tabla: "equipment_photos", columna: "etiqueta", definicion: "TEXT" },
+  { tabla: "equipment_photos", columna: "descripcion", definicion: "TEXT" },
 ];
 
 function migrate(db: Database.Database): void {
@@ -773,6 +884,18 @@ function migrate(db: Database.Database): void {
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_usuario ON users(usuario COLLATE NOCASE) WHERE usuario IS NOT NULL",
   );
   ampliarFinalidades(db);
+  // La cola de WhatsApp busca por estado de entrega; solo los que están en curso.
+  db.exec(
+    "CREATE INDEX IF NOT EXISTS idx_tmsg_entrega ON ticket_messages(entrega) WHERE entrega IN ('pendiente','enviando','incierto')",
+  );
+  // Los números que escribieron antes de que hubiera contactos: uno por número.
+  db.exec(
+    `INSERT OR IGNORE INTO whatsapp_contactos (telefono, nombre_perfil, ultimo_entrante)
+     SELECT t.guest_phone, MAX(t.guest_name),
+            (SELECT MAX(m.created_at) FROM ticket_messages m JOIN tickets x ON x.id = m.ticket_id
+              WHERE x.guest_phone = t.guest_phone AND m.via = 'whatsapp' AND m.author_role IN ('customer','visitor'))
+       FROM tickets t WHERE t.canal = 'whatsapp' AND t.guest_phone LIKE '+%' GROUP BY t.guest_phone`,
+  );
   // Un pedido por cotización, lo intente quien lo intente y cuantas veces sea.
   db.exec(
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_cotizacion ON orders(cotizacion_id) WHERE cotizacion_id IS NOT NULL",

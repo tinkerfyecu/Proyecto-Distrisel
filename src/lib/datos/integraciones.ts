@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "../db";
 import type { ClienteExterno, VentaExterna } from "../integraciones/tipos";
+import { minutosHastaReintento } from "../estado/reglas";
 
 /**
  * La bandeja de salida hacia los sistemas externos y los clientes que llegan
@@ -147,7 +148,9 @@ export function eventosPorEnviar(tipo: TipoEvento): EventoIntegracion[] {
   return db
     .prepare(
       `SELECT * FROM integracion_eventos
-        WHERE tipo = ? AND estado != 'enviado' AND intentos < ? ORDER BY id`,
+        WHERE tipo = ? AND estado != 'enviado' AND intentos < ?
+          AND (siguiente_intento IS NULL OR siguiente_intento <= datetime('now'))
+        ORDER BY id`,
     )
     .all(tipo, MAX_INTENTOS) as EventoIntegracion[];
 }
@@ -171,12 +174,33 @@ export function marcarEnviado(id: number, idExterno: string | null): void {
   ).run(idExterno, id);
 }
 
+/**
+ * Cada fallo espera más que el anterior antes de reintentarse: 5, 10, 20 y 40
+ * minutos. Reintentar en cada pasada contra un sistema caído gastaba los cinco
+ * intentos en cinco minutos, y no lo ayuda a levantarse.
+ */
 export function marcarError(id: number, error: string): void {
+  const fila = db.prepare("SELECT intentos FROM integracion_eventos WHERE id = ?").get(id) as { intentos: number } | undefined;
+  const minutos = 5 * minutosHastaReintento(fila?.intentos ?? 1);
   db.prepare(
     `UPDATE integracion_eventos
-        SET estado = 'error', ultimo_error = ?, actualizado = datetime('now')
+        SET estado = 'error', ultimo_error = ?, actualizado = datetime('now'), siguiente_intento = datetime('now', ?)
       WHERE id = ?`,
-  ).run(error.slice(0, 500), id);
+  ).run(error.slice(0, 500), `+${minutos} minutes`, id);
+}
+
+/**
+ * Cuando Listo Soft vuelve después de estar caído, lo que se rindió durante la
+ * caída recibe un intento más, enseguida. Uno solo: si vuelve a fallar con el
+ * sistema ya en pie, el problema es del dato, y se queda para revisarlo a mano.
+ */
+export function rescatarAgotados(): number {
+  return db
+    .prepare(
+      `UPDATE integracion_eventos SET intentos = ?, siguiente_intento = NULL
+        WHERE estado = 'error' AND intentos >= ?`,
+    )
+    .run(MAX_INTENTOS - 1, MAX_INTENTOS).changes;
 }
 
 /* ------------------------------------------- qué registro es cada cliente -- */
@@ -200,7 +224,7 @@ export function enlazarCliente(sistema: string, identificacion: string, idExtern
 /** Vuelve a dar intentos a los que se rindieron, para reintentarlos a mano. */
 export function reiniciarIntentos(): number {
   return db
-    .prepare("UPDATE integracion_eventos SET intentos = 0 WHERE estado = 'error'")
+    .prepare("UPDATE integracion_eventos SET intentos = 0, siguiente_intento = NULL WHERE estado = 'error'")
     .run().changes;
 }
 

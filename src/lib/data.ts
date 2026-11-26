@@ -12,7 +12,7 @@ import "server-only";
  *   soporte.ts      tickets y mensajes del formulario de contacto
  *   asistente.ts    conversaciones del asistente virtual
  *   paneles.ts      cifras de los paneles y bitácora
- *   fotos.ts        fotografías de los equipos
+ *   fotos.ts        imágenes del sitio (las fotografías que sustituyen a los dibujos)
  *   privacidad.ts   consentimientos, derechos de los titulares y plazos (LOPDP)
  *   integraciones.ts bandeja de salida hacia Listo Soft u otros, y clientes recibidos
  *   cotizaciones.ts cotizaciones, sus versiones, mensajes, aceptaciones y retenciones

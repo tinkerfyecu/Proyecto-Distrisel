@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { listProducts, parseSectors, parseSpecs } from "@/lib/data";
+import { listProducts, listarImagenesSitio, parseSectors, parseSpecs, type ImagenSitio } from "@/lib/data";
 import { SectionHeading } from "@/components/ui";
 import { IlustracionProducto } from "@/components/illustrations";
 import { formatQuantity } from "@/lib/format";
+import { claveProducto } from "@/lib/imagenes";
 import { SECTORES_CATALOGO, volumenMinimoTexto } from "@/lib/catalogo-inicial";
 import { PORTAL_HOJAS_SEGURIDAD, hojaSeguridad } from "@/lib/hojas-seguridad";
 import type { Product } from "@/lib/types";
@@ -26,6 +27,8 @@ export const metadata: Metadata = {
  */
 export default function ProductosPage() {
   const products = listProducts();
+  // Las fotografías que administración puso en lugar de los dibujos.
+  const imagenes = listarImagenesSitio();
   const grupos = [
     ...SECTORES_CATALOGO.map((s) => ({
       clave: s.clave,
@@ -78,7 +81,7 @@ export default function ProductosPage() {
 
             <div className="mt-8 space-y-8">
               {g.productos.map((p, i) => (
-                <FichaCatalogo key={p.id} p={p} orden={i} />
+                <FichaCatalogo key={p.id} p={p} orden={i} foto={imagenes.get(claveProducto(p.id))} />
               ))}
             </div>
           </section>
@@ -110,7 +113,7 @@ export default function ProductosPage() {
  * añadió la revisión —la hoja de seguridad— va entre los botones, para abrirla
  * sin pasar por la ficha.
  */
-function FichaCatalogo({ p, orden }: { p: Product; orden: number }) {
+function FichaCatalogo({ p, orden, foto }: { p: Product; orden: number; foto?: ImagenSitio }) {
   const hoja = hojaSeguridad(p.hoja_seguridad);
   const specs = parseSpecs(p).slice(0, 4);
   const sectors = parseSectors(p);
@@ -175,16 +178,21 @@ function FichaCatalogo({ p, orden }: { p: Product; orden: number }) {
         {/* Varios productos comparten escena —el Diesel 2 de cada segmento es
             el mismo autotanque—, así que cada tarjeta la encuadra distinto,
             como las de los equipos de la portada. */}
-        <div className="mb-7 overflow-hidden rounded-xl">
-          <IlustracionProducto
-            slug={p.slug}
-            sector={p.sector}
-            className="block h-32 w-full"
-            style={{
-              // Siempre algo de zoom: así el desplazamiento nunca deja ver el borde del dibujo.
-              transform: `scale(${1.12 + (orden % 3) * 0.06}) translate(${((orden % 4) - 1.5) * 2.5}%, ${orden % 2 ? 2 : -2}%)`,
-            }}
-          />
+        <div className="mb-7 overflow-hidden rounded-xl" data-imagen-hueco={claveProducto(p.id)}>
+          {foto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={foto.src} alt={foto.alt} className="block h-32 w-full object-cover" />
+          ) : (
+            <IlustracionProducto
+              slug={p.slug}
+              sector={p.sector}
+              className="block h-32 w-full"
+              style={{
+                // Siempre algo de zoom: así el desplazamiento nunca deja ver el borde del dibujo.
+                transform: `scale(${1.12 + (orden % 3) * 0.06}) translate(${((orden % 4) - 1.5) * 2.5}%, ${orden % 2 ? 2 : -2}%)`,
+              }}
+            />
+          )}
         </div>
         <h4 className="text-xs font-bold uppercase tracking-wider text-fg-subtle">
           Datos referenciales

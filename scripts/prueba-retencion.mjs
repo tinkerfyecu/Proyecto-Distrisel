@@ -158,7 +158,7 @@ ok(camposW.get("To") === "whatsapp:+593995551234" && camposW.get("From") === "wh
 const wMeta = M.configuracionMensajeria({ WHATSAPP_PROVEEDOR: "meta", META_WHATSAPP_TOKEN: "EAAG", META_WHATSAPP_PHONE_NUMBER_ID: "1098", META_WHATSAPP_PLANTILLA: "codigo_distrisel" });
 const pMeta = M.peticionMeta(wMeta.whatsapp.meta, { destino: "+593995551234", codigo: "777888" });
 const cuerpoMeta = JSON.parse(pMeta.body);
-ok(pMeta.url === "https://graph.facebook.com/v21.0/1098/messages" && pMeta.headers.authorization === "Bearer EAAG"
+ok(pMeta.url === "https://graph.facebook.com/v27.0/1098/messages" && pMeta.headers.authorization === "Bearer EAAG"
    && cuerpoMeta.messaging_product === "whatsapp" && cuerpoMeta.to === "593995551234" && cuerpoMeta.type === "template",
    "WhatsApp por Meta: a la API de WhatsApp Cloud, con el token y el número sin «+»");
 ok(cuerpoMeta.template.name === "codigo_distrisel" && cuerpoMeta.template.language.code === "es"

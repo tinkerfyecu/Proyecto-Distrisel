@@ -31,9 +31,11 @@ function minutosDelEntorno(nombre: string, porDefecto: number): number {
 /**
  * Ventana de inactividad. Se puede acortar con `SESSION_IDLE_MINUTES`, que es
  * lo que hace el recorrido de comprobación: esperar media hora de verdad para
- * ver caducar una sesión no es una prueba, es una tarde perdida.
+ * ver caducar una sesión no es una prueba, es una tarde perdida. Solo acortar:
+ * un valor mayor que 30 se queda en 30, para que una variable de pruebas olvidada
+ * en el servidor no alargue las sesiones de producción.
  */
-export const INACTIVIDAD_SEGUNDOS = minutosDelEntorno("SESSION_IDLE_MINUTES", 30) * 60;
+export const INACTIVIDAD_SEGUNDOS = Math.min(minutosDelEntorno("SESSION_IDLE_MINUTES", 30), 30) * 60;
 
 /**
  * Tope absoluto, se use o no la sesión. Sin él, una pestaña abierta que recarga
@@ -272,10 +274,15 @@ export async function firmarDispositivo(uid: number): Promise<string> {
     .sign(secretKey());
 }
 
-/** ¿Este equipo ya demostró el segundo factor para esta persona? */
+/**
+ * ¿Este equipo ya demostró el segundo factor para esta persona, y desde cuándo
+ * (segundos)? `validoDesde` es lo que devuelve `equiposValidosDesde()`: un
+ * equipo recordado antes de cambiar la contraseña o de quitar un método no vale.
+ */
 export async function dispositivoRecordado(
   token: string | undefined,
   uid: number,
+  validoDesde = 0,
 ): Promise<boolean> {
   if (!token) return false;
   try {
@@ -283,7 +290,8 @@ export async function dispositivoRecordado(
       issuer: "distrisel",
       audience: "distrisel-dispositivo",
     });
-    return (payload as { uid?: number }).uid === uid;
+    const { uid: suyo, iat } = payload as { uid?: number; iat?: number };
+    return suyo === uid && typeof iat === "number" && iat >= validoDesde;
   } catch {
     return false;
   }

@@ -12,6 +12,8 @@ import type { PublicUser } from "@/lib/types";
 
 export interface TicketState {
   ok?: boolean;
+  /** Salió, pero con algo que saber (p. ej. WhatsApp no confirmó la entrega). */
+  aviso?: string;
   error?: string;
   fieldErrors?: Record<string, string>;
   code?: string;
@@ -75,7 +77,7 @@ const replySchema = z.object({
   body: z.string().trim().min(1, "Escriba un mensaje.").max(4000),
   /**
    * Por dónde sale. La pestaña del redactor lo pone en un campo oculto: con
-   * `useActionState` no hay que fiarse del botón pulsado (ver CLAUDE.md).
+   * `useActionState` React no siempre envía el name y value del botón pulsado.
    *   cliente           visible para el cliente: en su cuenta, o por correo si no la tiene
    *   whatsapp          por el proveedor de WhatsApp, esperando su respuesta
    *   whatsapp_manual   lo escribió el ejecutivo desde su WhatsApp; aquí se registra
@@ -119,9 +121,11 @@ export async function replyTicketAction(
   const personal = user.role !== "customer";
   const modo = personal ? parsed.data.modo : "cliente";
 
+  let aviso: string | undefined;
   if (modo === "whatsapp") {
     const r = await enviarWhatsappCaso({ ticket, autor: user, texto: parsed.data.body });
     if ("error" in r) return { error: r.error };
+    aviso = r.aviso;
   } else {
     if (modo === "cliente" && personal && !ticket.user_id && !ticket.guest_email) {
       return { error: "Este caso no tiene correo ni cuenta: la respuesta no le llegaría. Escríbale por WhatsApp." };
@@ -162,7 +166,7 @@ export async function replyTicketAction(
   revalidatePath(`/portal/tickets/${parsed.data.ticketId}`);
   revalidatePath("/cuenta/tickets");
   revalidatePath("/portal");
-  return { ok: true };
+  return { ok: true, aviso };
 }
 
 /* --------------------------------------- actualizar (personal interno) --- */

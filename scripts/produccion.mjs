@@ -1,25 +1,25 @@
 /**
- * Deja la base lista para publicar: el catálogo, sí; la demostración, no.
+ * Deja la base lista para publicar: el contenido de Distrisel —catálogo,
+ * preguntas frecuentes, ajustes, respuestas predefinidas y fotografías de los
+ * equipos— y **ninguna cuenta**.
  *
- * Siembra como siempre —productos, preguntas frecuentes, ajustes de la empresa
- * y las fotografías de los equipos, que es contenido real y hace falta— y
- * después retira todo lo inventado: las cuentas de demostración con sus
- * contraseñas publicadas, y los pedidos, tickets y mensajes que cuelgan de
- * ellas.
+ * El primer administrador se crea después, desde la consola del servidor, con
+ * una contraseña provisional que se enseña una sola vez:
  *
- * Se hace retirando en vez de sembrando a medias porque el catálogo y las
- * preguntas viven dentro del mismo guion de siembra: separarlo en dos
- * significaría mantener dos copias de los mismos datos y que se desincronicen.
+ *   node scripts/usuarios.mjs crear <correo> "<Nombre>" admin
+ *
+ * Antes esta orden sembraba la demostración entera y retiraba después las
+ * cuentas de muestra, y dejaba una cuenta de arranque «admin» / «admin». Ya no:
+ * el contenido sale de `scripts/contenido.mjs`, el mismo que usa la siembra de
+ * demostración, y en producción no existe ninguna contraseña por defecto.
  *
  *   npm run db:produccion
- *   node scripts/usuarios.mjs crear ... admin   ← el primer administrador
  *
  * Borra lo que haya. No se ejecuta sobre una base en uso.
  */
 import { existsSync, rmSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import Database from "better-sqlite3";
-import bcrypt from "bcryptjs";
 
 // La misma variable que lee la plataforma (src/lib/db.ts). En el servidor
 // apunta al volumen persistente; si este guion leyera otra, escribiría en un
@@ -75,107 +75,39 @@ if (existsSync(RUTA)) {
   for (const sufijo of ["", "-wal", "-shm"]) rmSync(RUTA + sufijo, { force: true });
 }
 
-console.log("Sembrando el catálogo…\n");
-// PERMITIR_DEMO porque la siembra se niega en producción, con razón: crea
-// cuentas con contraseñas públicas. Aquí se retiran en cuanto termina, antes de
-// que la plataforma abra el archivo. DATABASE_PATH, para que siembre justo el
-// archivo que se va a limpiar y no otro.
-execFileSync("node", ["scripts/seed.ts"], {
-  stdio: ["ignore", "ignore", "inherit"],
-  env: { ...process.env, PERMITIR_DEMO: "1", DATABASE_PATH: RUTA },
-});
+// La plataforma crea el esquema al abrir la base: el mismo módulo y la misma
+// ruta que leerá el servidor, así que no puede quedar una tabla de menos.
+process.env.DATABASE_PATH = RUTA;
+const { db } = await import("../src/lib/db.ts");
+const contenido = await import("./contenido.mjs");
 
-const db = new Database(RUTA);
-db.pragma("foreign_keys = ON");
+const sembrado = db.transaction(() => ({
+  productos: contenido.sembrarProductos(db),
+  preguntas: contenido.sembrarPreguntas(db),
+  ajustes: contenido.sembrarAjustes(db),
+  predefinidas: contenido.sembrarPredefinidas(db),
+  fotos: contenido.sembrarFotos(db),
+}))();
 
-// El orden importa poco porque las claves foráneas van en cascada, pero se
-// nombran todas para que se vea qué se lleva por delante.
-const vaciar = [
-  "ticket_messages",
-  "tickets",
-  "orders",
-  "preferences",
-  "chat_messages",
-  "chat_conversations",
-  "contact_messages",
-  "page_views",
-  "user_totp",
-  "totp_recuperacion",
-  "llaves_acceso",
-  "retos_llave",
-  "users",
-  // Las empresas de muestra: con nombre y RUC inventados, en administración
-  // parecerían clientes de verdad esperando cuentas. Antes, sus pedidos para
-  // unirse, que las nombran.
-  "pedidos_empresa",
-  "empresas",
-  // Las constancias de las cuentas de muestra no son de nadie.
-  "consentimientos",
-  "solicitudes_derechos",
-  // Lo que iba a enviarse a sistemas externos sobre clientes de muestra.
-  "integracion_eventos",
-  "clientes_externos",
-  "clientes_enlazados",
-  "avisos_recibidos",
-  "audit_log",
-];
+console.log(`Base lista para publicar (${RUTA}).
 
-const retirado = {};
-db.transaction(() => {
-  for (const tabla of vaciar) {
-    retirado[tabla] = db.prepare(`SELECT COUNT(*) AS n FROM ${tabla}`).get().n;
-    db.prepare(`DELETE FROM ${tabla}`).run();
-  }
-  // Los contadores vuelven a empezar: la primera cuenta real será la número 1
-  // y no la séptima, que delataría que hubo otras antes.
-  db.prepare("DELETE FROM sqlite_sequence").run();
-})();
+  productos ............. ${sembrado.productos}
+  preguntas frecuentes .. ${sembrado.preguntas}
+  respuestas predefinidas ${sembrado.predefinidas}
+  fotos de equipos ...... ${sembrado.fotos}
+  ajustes ............... ${sembrado.ajustes}
+  cuentas ............... 0
 
-const quedan = (t) => db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get().n;
+Cree el primer administrador desde la consola del servidor:
 
-console.log("Base lista para publicar.\n");
-console.log("  Se conserva");
-console.log(`    productos ............ ${quedan("products")}`);
-console.log(`    preguntas frecuentes . ${quedan("faqs")}`);
-// Las respuestas predefinidas de la mesa de ayuda son textos de trabajo, no
-// datos de nadie: se quedan, como las preguntas frecuentes.
-console.log(`    respuestas predefinidas ${quedan("respuestas_predefinidas")}`);
-console.log(`    fotos de equipos ..... ${quedan("equipment_photos")}`);
-console.log(`    ajustes .............. ${quedan("settings")}`);
-console.log("\n  Se retiró");
-for (const [tabla, n] of Object.entries(retirado)) {
-  if (n) console.log(`    ${tabla.padEnd(20)} ${n}`);
-}
+  node scripts/usuarios.mjs crear <correo> "<Nombre>" admin
 
-/*
- * La cuenta de arranque: usuario «admin», contraseña «admin». La pidió el
- * cliente para la primera vez tras publicar. Es la credencial más probada por
- * cualquier ataque automático, así que vale exactamente para una entrada:
- *   · obliga a cambiar la contraseña antes de enseñar nada,
- *   · y exige el segundo factor en el acto, sin los días de plazo del resto
- *     del personal (el plazo se deja ya vencido).
- * Mientras exista, administración lo ve en una banda, con el botón para
- * borrarla en cuanto haya otro administrador.
- */
-db.prepare(
-  `INSERT INTO users
-     (email, password_hash, name, role, status, debe_cambiar_contrasena,
-      segundo_factor_plazo_hasta, cuenta_arranque)
-   VALUES ('admin', ?, 'Administrador de arranque', 'admin', 'active', 1,
-           datetime('now', '-1 minute'), 1)`,
-).run(bcrypt.hashSync("admin", 10));
+o, con Docker:
 
-console.log(`
-Queda una sola cuenta, la de arranque:
+  docker compose exec distrisel node scripts/usuarios.mjs crear <correo> "<Nombre>" admin
 
-  usuario: admin      contraseña: admin
-
-Entre con ella en cuanto publique —hasta que lo haga, cualquiera que la pruebe
-podría quedársela—. Al entrar le pedirá una contraseña propia y activar la
-verificación en dos pasos. Después cree su administrador en Usuarios y borre la
-de arranque desde la banda del panel.
-
-O, sin pasar por ella:  node scripts/usuarios.mjs crear correo@distrisel.com.ec "Nombre" admin
+Enseña una contraseña provisional una sola vez. Al entrar, la plataforma pide
+una propia y activar la verificación en dos pasos antes de dejar pasar.
 `);
 
 db.close();

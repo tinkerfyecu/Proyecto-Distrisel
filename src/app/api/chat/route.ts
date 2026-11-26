@@ -22,7 +22,9 @@ import {
 } from "@/lib/asistente/tema";
 import { PREGUNTA_SER_CLIENTE, quiereSerCliente } from "@/lib/asistente/intencion";
 import { GuardiaSalida, respuestaSegura } from "@/lib/asistente/salida";
-import { clasificarTema, type Tema } from "@/lib/asistente/clasificador";
+import { clasificarTema, clasificarTemaGemini, type Tema } from "@/lib/asistente/clasificador";
+import { geminiDemoActivo, generarGemini, GeminiError } from "@/lib/asistente/gemini";
+import { anotar } from "@/lib/estado/anotar";
 import type { PublicUser } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -52,6 +54,7 @@ const bodySchema = z.object({
     .max(48),
   // Sin un sí expreso, la conversación no sale del servidor (LOPDP, art. 60.2).
   consentimientoIA: z.boolean().optional(),
+  proveedorIA: z.enum(["anthropic", "gemini"]).optional(),
 });
 
 /** Lo que el modelo pide al crear un ticket, comprobado antes de crearlo. */
@@ -212,8 +215,10 @@ export async function POST(request: Request) {
   const user = await getCurrentUser();
   const conversation = ensureConversation(parsed.conversationId, user?.id ?? null);
 
-  // El sí se anota una vez por conversación, con la versión de la política.
-  if (parsed.consentimientoIA) {
+  const geminiDemo = geminiDemoActivo() && !user;
+
+  // El consentimiento de Anthropic no autoriza a enviar datos a Gemini.
+  if (parsed.consentimientoIA && !geminiDemo && parsed.proveedorIA !== "gemini") {
     const anotado = db
       .prepare("UPDATE chat_conversations SET consentimiento_ia = 1 WHERE id = ? AND consentimiento_ia = 0")
       .run(conversation.id).changes;
@@ -247,10 +252,44 @@ export async function POST(request: Request) {
     !user && (settings.registration_open ?? "1") === "1" && quiereSerCliente(pregunta);
   const conOferta = (texto: string) => (ofrecerCuenta ? `${texto}\n\n${PREGUNTA_SER_CLIENTE}` : texto);
 
+  // Taller 1: Gemini solo para visitantes en desarrollo y con consentimiento
+  // específico. No se envían perfiles, historiales ni se ejecutan herramientas.
+  if (geminiDemo && parsed.consentimientoIA && parsed.proveedorIA === "gemini") {
+    try {
+      anotarRechazo(user, conversation, "consentimiento_gemini_demo", "Google Gemini: demostración local");
+      const veredicto = await clasificarTemaGemini(pregunta);
+      if (veredicto.tema !== "negocio") {
+        const texto = veredicto.tema === "inyeccion" ? RESPUESTA_INYECCION : RESPUESTA_AJENA;
+        db.prepare("UPDATE chat_messages SET bloqueado = 1 WHERE id = ?").run(userMessageId);
+        saveMessage(conversation.id, "assistant", texto, true);
+        anotarRechazo(user, conversation, veredicto.tema, veredicto.motivo);
+        return respuestaFija(conversation, texto, false);
+      }
+      const conocimiento = buildKnowledgeBase();
+      const system = systemPrompt({ assistantName: settings.chatbot_name || "Selva", user: null }) +
+        "\n\nEn esta demostración no tienes herramientas. Si hace falta un ejecutivo, indica que use el botón de contacto del chat. No pidas datos personales ni afirmes haber creado un ticket.";
+      const texto = await generarGemini(system, pregunta);
+      let aprobado = "";
+      const guardia = new GuardiaSalida(conocimiento, (parte) => { aprobado += parte; });
+      const valido = guardia.agregar(texto) && guardia.cerrar();
+      guardia.liberar();
+      const respuesta = conOferta(valido && aprobado.trim() ? aprobado : respuestaSegura(guardia.problema ?? "filtracion"));
+      if (!valido) anotarRechazo(user, conversation, "respuesta_bloqueada", guardia.problema ?? "filtracion");
+      anotar("asistente_ia", true);
+      saveMessage(conversation.id, "assistant", respuesta);
+      return respuestaFija(conversation, respuesta, false, ofrecerCuenta);
+    } catch (error) {
+      anotar("asistente_ia", false, error instanceof GeminiError ? `Gemini respondió ${error.status}` : "No se pudo completar la llamada a Gemini");
+      const respaldo = conOferta(localAnswer(pregunta).answer);
+      saveMessage(conversation.id, "assistant", respaldo);
+      return respuestaFija(conversation, respaldo, true, ofrecerCuenta);
+    }
+  }
+
   /* Sin clave de API configurada, o sin consentimiento para enviar la
      conversación fuera del país, el widget responde con la base de
      conocimiento local y sigue pudiendo derivar a un ticket humano. */
-  if (!hasApiKey() || !parsed.consentimientoIA) {
+  if (geminiDemo || !hasApiKey() || !parsed.consentimientoIA || parsed.proveedorIA === "gemini") {
     const answer = conOferta(localAnswer(pregunta).answer);
     saveMessage(conversation.id, "assistant", answer);
     return respuestaFija(conversation, answer, true, ofrecerCuenta);
@@ -343,6 +382,7 @@ export async function POST(request: Request) {
           let message: Anthropic.Message | null = null;
           try {
             message = await turn.finalMessage();
+            anotar("asistente_ia", true);
           } catch (error) {
             if (!corte.signal.aborted) throw error;
           }
@@ -402,11 +442,22 @@ export async function POST(request: Request) {
         send({ type: "done", ...(ofertaEnviada ? { oferta: "registro" } : {}) });
       } catch (error) {
         console.error("Error del asistente virtual:", error);
-        send({
-          type: "error",
-          message:
-            "El asistente no está disponible en este momento. Puede escribirnos desde la página de contacto.",
-        });
+        anotar("asistente_ia", false, error instanceof Anthropic.APIError ? `la API respondió ${error.status}` : "no se pudo conectar con la API");
+        if (!guardia.enviado.trim()) {
+          // La API no contestó y todavía no se enseñó nada: responde la base de
+          // conocimiento guardada, como cuando no hay clave. Mejor eso que un
+          // «no disponible» a quien solo preguntaba por un producto.
+          const respaldo = conOferta(localAnswer(pregunta).answer);
+          saveMessage(conversation.id, "assistant", respaldo);
+          send({ type: "text", value: respaldo });
+          send({ type: "done", degraded: true, ...(ofrecerCuenta ? { oferta: "registro" } : {}) });
+        } else {
+          send({
+            type: "error",
+            message:
+              "El asistente no está disponible en este momento. Puede escribirnos desde la página de contacto.",
+          });
+        }
       } finally {
         // Si la respuesta acabó antes que el clasificador, no se le espera.
         if (tema === null) corteClasificador.abort();

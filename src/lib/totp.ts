@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { claveServidor } from "./clave-servidor.ts";
 
 /**
  * Códigos de un solo uso por tiempo (TOTP, RFC 6238), que es lo que leen
@@ -151,8 +152,7 @@ export function secretoLegible(secreto: string): string {
 /* ------------------------------------------------------------- cifrado --- */
 
 function clave(): Buffer {
-  const base =
-    process.env.SESSION_SECRET ?? "distrisel-clave-de-desarrollo-no-usar-en-produccion";
+  const base = claveServidor();
   // Se deriva de la clave de sesión para no añadir otro secreto que configurar.
   return createHash("sha256").update(`distrisel.totp.v1:${base}`).digest();
 }

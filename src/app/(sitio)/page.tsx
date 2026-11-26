@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSettings } from "@/lib/db";
 import { etiquetaJsonLd, organizacionJsonLd } from "@/lib/datos-estructurados";
-import { listProducts, listarFotosEquipos } from "@/lib/data";
+import { listProducts, listarImagenesSitio } from "@/lib/data";
 import { formatQuantity, telHref } from "@/lib/format";
 import { SectionHeading } from "@/components/ui";
 import { LlegadaAlEntrar } from "@/components/escena-llegada";
 import { EQUIPOS } from "@/lib/equipos";
+import { CLAVE_LLEGADA, claveSector } from "@/lib/imagenes";
 import { IconoSector, IlustracionProducto } from "@/components/illustrations";
 import {
   DESTACADOS_PORTADA,
@@ -72,9 +73,10 @@ export default function HomePage() {
     const p = products.find((x) => x.slug === slug);
     return p ? [{ etiqueta, p }] : [];
   });
-  // Qué equipos tienen fotografía, y de cuándo: se consulta en cada visita, de
-  // modo que cambiarla desde administración se ve sin recompilar.
-  const fotos = listarFotosEquipos();
+  // Qué dibujos tienen hoy una fotografía en su lugar: se consulta en cada
+  // visita, de modo que cambiarla desde administración se ve sin recompilar.
+  const imagenes = listarImagenesSitio();
+  const llegada = imagenes.get(CLAVE_LLEGADA);
 
   return (
     <>
@@ -269,14 +271,24 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* El autotanque llega y se detiene: cierra el hero a todo lo ancho */}
-        <div className="relative -mb-px">
-          <LlegadaAlEntrar className="block h-40 w-full sm:h-52 lg:h-64" />
+        {/* El autotanque llega y se detiene: cierra el hero a todo lo ancho. Si
+            administración puso una fotografía, va ella, con la misma altura. */}
+        <div className="relative -mb-px" data-imagen-hueco={CLAVE_LLEGADA}>
+          {llegada ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={llegada.src}
+              alt={llegada.alt}
+              className="block h-40 w-full object-cover sm:h-52 lg:h-64"
+            />
+          ) : (
+            <LlegadaAlEntrar className="block h-40 w-full sm:h-52 lg:h-64" />
+          )}
         </div>
       </section>
 
       {/* -------------------------------------------------------- Productos */}
-      <section className="container-page py-20 sm:py-24">
+      <section id="catalogo" className="container-page scroll-mt-24 py-20 sm:py-24">
         <SectionHeading
           eyebrow="Catálogo"
           title="Combustibles para el sector industrial y naviero"
@@ -292,6 +304,7 @@ export default function HomePage() {
             if (!delSector.length) return null;
             const minimos = delSector.map((p) => p.min_order).filter((n) => n > 0);
             const desde = minimos.length ? Math.min(...minimos) : 0;
+            const foto = imagenes.get(claveSector(sector.clave));
             return (
               <Link
                 key={sector.clave}
@@ -299,13 +312,24 @@ export default function HomePage() {
                 className="card card-hover group flex flex-col p-6"
                 data-sector-portada={sector.clave}
               >
-                <div className="-mx-6 -mt-6 mb-5 rounded-t-[var(--radius-card)] bg-brand-500/8 px-6 pt-5">
-                  <IlustracionProducto
-                    slug={sector.clave === "industrial" ? "fuel-oil" : ""}
-                    sector={sector.clave}
-                    className="mx-auto block h-36 w-full max-w-[18rem]"
+                {foto ? (
+                  // La fotografía ocupa todo el ancho de la tarjeta; el dibujo
+                  // no, porque sobre el fondo de color se lee mejor con aire.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={foto.src}
+                    alt={foto.alt}
+                    className="-mx-6 -mt-6 mb-5 block aspect-[8/3] w-[calc(100%+3rem)] max-w-none rounded-t-[var(--radius-card)] object-cover"
                   />
-                </div>
+                ) : (
+                  <div className="-mx-6 -mt-6 mb-5 rounded-t-[var(--radius-card)] bg-brand-500/8 px-6 pt-5">
+                    <IlustracionProducto
+                      slug={sector.clave === "industrial" ? "fuel-oil" : ""}
+                      sector={sector.clave}
+                      className="mx-auto block h-36 w-full max-w-[18rem]"
+                    />
+                  </div>
+                )}
 
                 <span className="badge self-start border-brand-500/30 bg-brand-500/10 text-brand-700 dark:text-brand-300">
                   {delSector.length} productos
@@ -395,7 +419,7 @@ export default function HomePage() {
       </section>
 
       {/* ----------------------------------------------------------- Equipos */}
-      <section className="container-page py-20 sm:py-24">
+      <section id="equipos" className="container-page scroll-mt-24 py-20 sm:py-24">
         <SectionHeading
           eyebrow="A quién servimos"
           title="Los equipos que abastecemos"
@@ -409,12 +433,9 @@ export default function HomePage() {
             const producto = products.find((p) => p.slug === eq.slug);
             if (!producto) return null;
             const accent = producto.accent === "accent";
-            // La marca de tiempo va en la dirección: sin ella el navegador
+            // La dirección lleva la fecha del cambio: sin ella el navegador
             // seguiría enseñando la fotografía anterior después de cambiarla.
-            const cambiada = fotos.get(eq.icon);
-            const foto = cambiada
-              ? `/equipos/${eq.icon}?v=${encodeURIComponent(cambiada)}`
-              : null;
+            const foto = imagenes.get(eq.icon);
 
             return (
               <li key={eq.label} className="contents">
@@ -424,13 +445,14 @@ export default function HomePage() {
                 >
                   <div className="relative overflow-hidden">
                     {foto ? (
-                      // Decorativa: el nombre del equipo va en el encabezado de
-                      // al lado, así que repetirlo aquí solo estorbaría a quien
-                      // usa lector de pantalla.
+                      // Decorativa salvo que administración la describa: el
+                      // nombre del equipo va en el encabezado de al lado, y
+                      // repetirlo aquí solo estorbaría a quien usa lector de
+                      // pantalla.
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={foto}
-                        alt=""
+                        src={foto.src}
+                        alt={foto.alt}
                         className="block aspect-[16/9] w-full object-cover"
                       />
                     ) : (

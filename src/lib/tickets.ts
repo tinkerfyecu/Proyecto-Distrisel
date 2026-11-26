@@ -3,6 +3,7 @@ import { audit, db, nextCode } from "./db";
 import { SITE_URL } from "./site-url";
 import { encolarCorreo, notificar, notificarPersonal } from "./datos/avisos";
 import { casoWhatsappVivo } from "./datos/mesa";
+import { registrarContacto } from "./whatsapp/entrega";
 import { despacharCorreos } from "./avisos/correo";
 import { CANALES, origenPara, type Canal } from "./mesa/canales";
 import type { WhatsappEntrante } from "./avisos/mensajeria";
@@ -201,6 +202,8 @@ export function crearTicketContacto(datos: {
 export function recibirWhatsapp(m: WhatsappEntrante): { id: number; code: string; nuevo: boolean } | null {
   const ya = db.prepare("SELECT 1 FROM ticket_messages WHERE externo_id = ?").get(m.id);
   if (ya) return null;
+  // El número es un contacto, uno solo, y si pide la baja queda anotada.
+  registrarContacto(m.telefono, m.nombre, m.texto);
 
   const vivo = casoWhatsappVivo(m.telefono);
   if (!vivo) {

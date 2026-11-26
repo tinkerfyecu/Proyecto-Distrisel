@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Logo } from "@/components/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar } from "@/components/ui";
@@ -19,6 +19,8 @@ export interface NavItem {
   badge?: number;
   /** Coincidencia exacta: para el enlace raíz de cada panel. */
   exact?: boolean;
+  /** Encabezado bajo el que va; las entradas de un grupo van seguidas. */
+  grupo?: string;
 }
 
 /**
@@ -57,16 +59,29 @@ export function DashboardShell({
     };
   }, [open]);
 
-  const isActive = (item: NavItem) =>
-    item.exact ? pathname === item.href : pathname.startsWith(item.href);
+  // Se compara solo la ruta: «Tickets» del administrador lleva un filtro en la
+  // dirección (`?filtro=sin-asignar`) y, comparándola entera, no se marcaba nunca.
+  const isActive = (item: NavItem) => {
+    const ruta = item.href.split("?")[0];
+    return item.exact ? pathname === ruta : pathname === ruta || pathname.startsWith(`${ruta}/`);
+  };
 
   const navList = (
     <nav className="flex flex-1 flex-col gap-1" aria-label={areaLabel}>
-      {nav.map((item) => {
+      {nav.map((item, i) => {
         const active = isActive(item);
+        const abreGrupo = item.grupo && item.grupo !== nav[i - 1]?.grupo;
         return (
+          <Fragment key={item.href}>
+          {abreGrupo && (
+            <p
+              className={`px-3 pb-1 text-[0.6875rem] font-semibold uppercase tracking-[0.12em] text-fg-subtle ${i > 0 ? "pt-3" : ""}`}
+              data-grupo-menu
+            >
+              {item.grupo}
+            </p>
+          )}
           <Link
-            key={item.href}
             href={item.href}
             aria-current={active ? "page" : undefined}
             className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
@@ -87,6 +102,7 @@ export function DashboardShell({
               </span>
             )}
           </Link>
+          </Fragment>
         );
       })}
     </nav>
@@ -140,7 +156,9 @@ export function DashboardShell({
   return (
     <div className="min-h-screen lg:flex">
       {/* Barra lateral en escritorio */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-4 border-r border-border-base bg-bg-elevated px-4 py-5 lg:flex">
+      {/* Con su propio desplazamiento: el menú de administración ya no cabe en una
+          pantalla de portátil, y sin él «Cerrar sesión» quedaba fuera de alcance. */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border-base bg-bg-elevated px-4 py-5 lg:flex">
         <Link href="/" aria-label="Distrisel, ir al inicio">
           <Logo compact />
         </Link>

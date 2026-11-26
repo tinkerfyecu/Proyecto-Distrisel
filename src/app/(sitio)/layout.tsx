@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/site-header";
 import { AnalyticsTracker } from "@/components/analytics-tracker";
 import { SiteFooter } from "@/components/site-footer";
 import { hasApiKey } from "@/lib/ai";
+import { geminiDemoActivo } from "@/lib/asistente/gemini";
 import { ChatWidget } from "@/components/chat/chat-widget";
 import { getCurrentUser } from "@/lib/auth";
 import { getSettings } from "@/lib/db";
@@ -33,7 +34,8 @@ export default async function SitioLayout({
         <ChatWidget
           assistantName={settings.chatbot_name || "Selva"}
           greeting={settings.chatbot_greeting || "¿En qué le puedo ayudar?"}
-          iaDisponible={hasApiKey()}
+          iaDisponible={hasApiKey() || (geminiDemoActivo() && !user)}
+          proveedorIA={geminiDemoActivo() && !user ? "gemini" : "anthropic"}
           user={
             user ? { name: user.name, email: user.email } : null
           }

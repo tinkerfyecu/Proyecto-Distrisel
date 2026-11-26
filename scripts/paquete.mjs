@@ -3,16 +3,17 @@
  *
  *     node scripts/paquete.mjs
  *
- * Lleva todo lo que hace falta para levantarla —código, semilla, fotografías de
- * los equipos, Dockerfile, README— y nada de lo que se genera: ni
- * `node_modules`, ni `.next`, ni la base de datos, ni los originales de las
- * fotografías, que pesan megas y se rehacen desde los recortes.
+ * Es el paquete de producción: lleva todo lo que hace falta para compilarla,
+ * desplegarla, probarla y mantenerla —código, contenido de partida, fotografías
+ * de los equipos, Dockerfile, Caddyfile, docker-compose, recorridos, README— y
+ * nada de lo que se genera ni de lo que no es del sitio: ni `node_modules`, ni
+ * `.next`, ni bases de datos, ni copias, ni `.env`, ni la demostración de un solo
+ * archivo, ni las notas de trabajo, ni la documentación privada (va aparte).
  *
- * La lista de archivos la da `git archive`, es decir, lo que está versionado.
+ * La lista de archivos la da `git archive`, es decir, lo que está versionado
+ * salvo lo que `.gitattributes` marca con `export-ignore`.
  * Eso evita el error clásico de repartir una carpeta con basura local dentro o,
- * peor, sin algo que solo existía en esta máquina. Se añade aparte la
- * demostración compilada (`demo/distrisel-demo.html`), que no se versiona pero
- * es justo lo que se enseña por enlace.
+ * peor, sin algo que solo existía en esta máquina.
  *
  * El nombre lleva la fecha y el commit, para saber qué versión es cada copia.
  */
@@ -42,18 +43,6 @@ if (sucio) {
 
 execFileSync("git", ["archive", "--format=zip", "-o", destino, "HEAD"], { cwd: RAIZ });
 
-// La demostración compilada no se versiona, pero es lo que se enseña.
-const demo = path.join(RAIZ, "demo", "distrisel-demo.html");
-if (existsSync(demo)) {
-  // Sin `-j`: tiene que quedar dentro de demo/, no en la raíz del ZIP.
-  execFileSync("zip", ["-q", destino, "demo/distrisel-demo.html"], { cwd: RAIZ });
-  console.log("  · incluida la demostración compilada (demo/distrisel-demo.html)");
-} else {
-  console.log("  · sin demostración compilada: ejecute `node demo/build.mjs` si la quiere dentro");
-}
-
 const mb = (statSync(destino).size / 1024 / 1024).toFixed(1);
 console.log(`\n${path.relative(RAIZ, destino)} — ${mb} MB`);
-console.log("Para levantarlo:  npm install && npm run setup && npm run build && npm start");
-console.log('Primer administrador: npm run usuario crear <correo> "Nombre" admin');
-console.log("Para enseñarlo con datos de muestra, en lugar de setup: npm run setup:demo");
+console.log("Producción: README, «Producción en AWS Lightsail» (docker-compose.produccion.yml).");

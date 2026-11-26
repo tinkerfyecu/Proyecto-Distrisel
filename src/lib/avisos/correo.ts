@@ -1,6 +1,7 @@
 import "server-only";
 import { descifrarSecreto } from "../totp";
 import { direccionSegura } from "../integraciones/direccion-segura";
+import { anotar } from "../estado/anotar";
 import {
   correoEnviado,
   correoFallido,
@@ -17,6 +18,9 @@ import {
   peticionTwilio,
   type Peticion,
 } from "./mensajeria";
+import { configuracionWhatsapp } from "../whatsapp/config";
+import { enviarWhatsapp } from "../whatsapp/cliente";
+import { bajaDe } from "../whatsapp/entrega";
 
 /**
  * Envío de la bandeja de avisos: correos, SMS y WhatsApp.
@@ -96,14 +100,19 @@ async function enviarUno(c: CorreoSaliente, cuerpo: string): Promise<void> {
     return;
   }
   if (!m.whatsapp) throw new Error("WhatsApp sin configurar");
-  if (m.whatsapp.proveedor === "meta") {
-    await hacer(peticionMeta(m.whatsapp.meta, { destino: c.destinatario, codigo: codigoDe(cuerpo) }), "Meta");
-  } else {
-    await hacer(
-      peticionTwilio(m.whatsapp.twilio, { canal: "whatsapp", destino: c.destinatario, texto: cuerpo, codigo: codigoDe(cuerpo) }),
-      "Twilio",
-    );
-  }
+  const p =
+    m.whatsapp.proveedor === "meta"
+      ? peticionMeta(m.whatsapp.meta, { destino: c.destinatario, codigo: codigoDe(cuerpo) })
+      : peticionTwilio(m.whatsapp.twilio, { canal: "whatsapp", destino: c.destinatario, texto: cuerpo, codigo: codigoDe(cuerpo) });
+  // Por el cliente de WhatsApp, como todo lo demás: el modo de prueba y la baja
+  // valen también para los códigos. Un código sin confirmar se da por no
+  // enviado: la persona pide otro, y el primero, si llegara, ya no vale.
+  const r = await enviarWhatsapp(configuracionWhatsapp(), p, {
+    destino: c.destinatario,
+    bloqueo: bajaDe(c.destinatario) ? "la persona pidió no recibir WhatsApp" : null,
+    proveedor: m.whatsapp.proveedor,
+  });
+  if (r.tipo !== "aceptado") throw new Error(r.detalle);
 }
 
 /**
@@ -126,9 +135,14 @@ async function intentar(c: CorreoSaliente): Promise<boolean> {
   try {
     await enviarUno(c, cuerpo);
     correoEnviado(c.id);
+    anotar(c.canal, true);
     return true;
   } catch (e) {
-    correoFallido(c.id, e instanceof Error ? e.message : String(e));
+    const mensaje = e instanceof Error ? e.message : String(e);
+    correoFallido(c.id, mensaje);
+    // Lo anotado es nuestro mensaje («respondió 500»), nunca lo que devuelve el
+    // proveedor: el estado del sistema lo enseña en pantalla.
+    anotar(c.canal, false, mensaje);
     return false;
   }
 }

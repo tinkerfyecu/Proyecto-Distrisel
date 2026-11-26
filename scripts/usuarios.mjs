@@ -17,12 +17,12 @@
  *   node scripts/usuarios.mjs estado <correo> <activa|revision|suspendida>
  *   node scripts/usuarios.mjs clave <correo>
  *   node scripts/usuarios.mjs borrar <correo>
- *   node scripts/usuarios.mjs asegurar-admin <correo> <nombre>
  *
  * La contraseña no se escribe nunca en la orden: se genera y se enseña una
  * sola vez. Escribirla como argumento la dejaría en el historial del intérprete
  * y en la lista de procesos de la máquina, donde la ve cualquiera.
  */
+import "./entorno-consola.mjs";
 import { randomBytes } from "node:crypto";
 import Database from "better-sqlite3";
 import { sellarEntrada } from "../src/lib/sello-bitacora.ts";
@@ -126,19 +126,26 @@ function crear(correo, nombre, rolPedido = "cliente") {
   }
 
   const clave = contrasenaNueva();
+  // Un administrador creado desde aquí entra con una contraseña que alguien leyó
+  // en una pantalla: además de cambiarla, tiene que activar el segundo factor en
+  // su primera entrada, sin los días de plazo del resto del personal (el plazo
+  // se deja ya vencido). El personal y los clientes, como desde el panel.
   const info = db
     .prepare(
-      `INSERT INTO users (email, password_hash, name, role, company, status, debe_cambiar_contrasena)
-       VALUES (?, ?, ?, ?, ?, 'active', 1)`,
+      `INSERT INTO users (email, password_hash, name, role, company, status, debe_cambiar_contrasena,
+                          segundo_factor_plazo_hasta)
+       VALUES (?, ?, ?, ?, ?, 'active', 1, CASE WHEN ? = 'admin' THEN datetime('now', '-1 minute') END)`,
     )
-    .run(correo, bcrypt.hashSync(clave, 10), nombre, rol, "Distrisel S.A.");
+    .run(correo, bcrypt.hashSync(clave, 10), nombre, rol, "Distrisel S.A.", rol);
 
   anotar("user.creado", `${nombre} (${ETIQUETA_ROL[rol]}) desde la consola`, Number(info.lastInsertRowid));
 
   console.log(`Cuenta creada: ${correo} (${ETIQUETA_ROL[rol]})`);
   console.log(`\n  Contraseña provisional:  ${clave}\n`);
   console.log("No se vuelve a mostrar. Al entrar se le pedirá elegir una propia.");
-  if (rol !== "customer") {
+  if (rol === "admin") {
+    console.log("Y tendrá que activar la verificación en dos pasos en esa misma entrada.");
+  } else if (rol !== "customer") {
     console.log("Y tendrá que activar la verificación en dos pasos dentro del plazo.");
   }
 }
@@ -199,31 +206,6 @@ function borrar(correo) {
   console.log(`Cuenta ${correo} borrada.`);
 }
 
-/**
- * Crea un administrador solo si no queda ninguno activo. Es lo que llama el
- * contenedor al arrancar cuando se definen ADMIN_EMAIL y ADMIN_NAME: en
- * alojamientos sin consola —el plan gratuito de Render no la tiene— es la única
- * forma de que exista el primero. Si ya hay uno, no toca nada: arrancar otra
- * vez no puede crear cuentas nuevas ni cambiar contraseñas.
- */
-function asegurarAdmin(correo, nombre) {
-  const activo = db
-    .prepare(
-      "SELECT email FROM users WHERE role = 'admin' AND status = 'active' AND cuenta_arranque = 0 LIMIT 1",
-    )
-    .get();
-  if (activo) {
-    console.log(`Ya hay un administrador activo (${activo.email}); no se crea otro.`);
-    return;
-  }
-  if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(correo)) {
-    // La cuenta existe pero no es administradora activa: no se la asciende sola,
-    // porque eso sería dar permisos por un descuido en una variable de entorno.
-    console.log(`${correo} existe pero no es un administrador activo; revíselo con «listar».`);
-    return;
-  }
-  crear(correo, nombre, "admin");
-}
 
 const [orden, ...resto] = process.argv.slice(2);
 switch (orden) {
@@ -233,7 +215,6 @@ switch (orden) {
   case "rol": rol(resto[0], resto[1]); break;
   case "estado": estado(resto[0], resto[1]); break;
   case "borrar": borrar(resto[0]); break;
-  case "asegurar-admin": asegurarAdmin(resto[0], resto[1]); break;
   default:
     console.log(
       "Uso:\n" +

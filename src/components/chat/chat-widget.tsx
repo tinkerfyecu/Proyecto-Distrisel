@@ -33,14 +33,17 @@ export function ChatWidget({
   greeting,
   user,
   iaDisponible = false,
+  proveedorIA = "anthropic",
 }: {
   assistantName: string;
   greeting: string;
   user: { name: string; email: string } | null;
   /** Si el servidor tiene clave de IA. Sin ella no hay nada que consentir. */
   iaDisponible?: boolean;
+  proveedorIA?: "anthropic" | "gemini";
 }) {
   const [open, setOpen] = useState(false);
+  const claveConsentimiento = proveedorIA === "gemini" ? `${CLAVE_IA}.gemini-demo` : CLAVE_IA;
   // Enviar la conversación a un proveedor de IA en Estados Unidos es una
   // transferencia internacional de datos (LOPDP, art. 60.2): hace falta un sí
   // expreso, después de explicarlo. Mientras no lo haya, el asistente responde
@@ -49,16 +52,16 @@ export function ChatWidget({
   const [usarIA, setUsarIA] = useState<boolean | null>(null);
   useEffect(() => {
     try {
-      const guardado = sessionStorage.getItem(CLAVE_IA);
+      const guardado = sessionStorage.getItem(claveConsentimiento);
       if (guardado === "si" || guardado === "no") setUsarIA(guardado === "si");
     } catch {
       /* sin almacenamiento: se pregunta en cada pestaña */
     }
-  }, []);
+  }, [claveConsentimiento]);
   const elegirIA = (si: boolean) => {
     setUsarIA(si);
     try {
-      sessionStorage.setItem(CLAVE_IA, si ? "si" : "no");
+      sessionStorage.setItem(claveConsentimiento, si ? "si" : "no");
     } catch {
       /* igual */
     }
@@ -123,6 +126,7 @@ export function ChatWidget({
             conversationId,
             messages: history.map(({ role, content }) => ({ role, content })),
             consentimientoIA: iaDisponible && usarIA === true,
+            proveedorIA,
           }),
           signal: controller.signal,
         });
@@ -200,7 +204,7 @@ export function ChatWidget({
         );
       }
     },
-    [busy, conversationId, messages, iaDisponible, usarIA],
+    [busy, conversationId, messages, iaDisponible, usarIA, proveedorIA],
   );
 
   async function escalate(e: React.FormEvent) {
@@ -339,10 +343,9 @@ export function ChatWidget({
                 className="rounded-xl border border-border-base bg-bg-elevated p-3 text-xs leading-relaxed text-fg-muted"
               >
                 <p>
-                  Para responder mejor, este asistente puede usar inteligencia artificial de
-                  Anthropic. Si lo acepta, lo que escriba aquí se envía a sus servidores en
-                  Estados Unidos para procesarlo, un país sin declaración de nivel adecuado de
-                  protección. Sin aceptarlo, le respondemos con nuestras preguntas frecuentes.{" "}
+                  {proveedorIA === "gemini"
+                    ? "Demostración académica: si acepta, su consulta se envía a Google Gemini para procesarla fuera de Ecuador. El nivel gratuito puede utilizar contenido para mejorar sus productos. Use únicamente datos ficticios; no escriba datos personales ni confidenciales. Sin aceptar, se usan preguntas frecuentes locales."
+                    : "Para responder mejor, este asistente puede usar inteligencia artificial de Anthropic. Si lo acepta, lo que escriba aquí se envía a sus servidores en Estados Unidos para procesarlo, un país sin declaración de nivel adecuado de protección. Sin aceptarlo, le respondemos con nuestras preguntas frecuentes."}{" "}
                   <a href="/politica-de-datos" target="_blank" className="underline">
                     Más información
                   </a>
@@ -360,7 +363,7 @@ export function ChatWidget({
             )}
             {iaDisponible && usarIA !== null && (
               <p className="text-center text-[11px] text-fg-subtle">
-                {usarIA ? "Usando IA (Anthropic, EE. UU.)." : "Respuestas básicas, sin IA."}{" "}
+                {usarIA ? (proveedorIA === "gemini" ? "Gemini (modo demo: solo datos ficticios)." : "Usando IA (Anthropic, EE. UU.).") : "Respuestas básicas, sin IA."}{" "}
                 <button type="button" onClick={() => elegirIA(!usarIA)} className="underline">
                   {usarIA ? "Dejar de usarla" : "Usar IA"}
                 </button>

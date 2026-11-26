@@ -61,7 +61,7 @@ const proveedor = createServer(async (req, res) => {
     recibido.sms.push({ para: f.get("To"), de: f.get("From"), texto: f.get("Body"), bandeja: enBandeja() });
     return responder(201, { sid: `SM${recibido.sms.length}` });
   }
-  if (req.url === `/v21.0/${META.numero}/messages`) {
+  if (new RegExp(`^/v\\d+\\.\\d+/${META.numero}/messages$`).test(req.url)) {
     if (auth !== `Bearer ${META.token}`) { recibido.rechazos++; return responder(401, {}); }
     if (fallar.whatsapp > 0) { fallar.whatsapp--; return responder(500, { error: { message: "caído" } }); }
     recibido.whatsapp.push({ ...JSON.parse(cuerpo), bandeja: enBandeja() });
@@ -88,7 +88,9 @@ const CORREO = {
 };
 const MENSAJES = {
   TWILIO_ACCOUNT_SID: TWILIO.sid, TWILIO_AUTH_TOKEN: TWILIO.token, TWILIO_SMS_FROM: "+15005550006", TWILIO_API_URL: PROVEEDOR,
-  WHATSAPP_PROVEEDOR: "meta", META_WHATSAPP_TOKEN: META.token, META_WHATSAPP_PHONE_NUMBER_ID: META.numero,
+  // Los nombres de antes, a propósito: tienen que seguir valiendo. En producción,
+  // porque los códigos van al móvil de cada enlace.
+  WHATSAPP_PROVEEDOR: "meta", WHATSAPP_MODE: "production", META_WHATSAPP_TOKEN: META.token, META_WHATSAPP_PHONE_NUMBER_ID: META.numero,
   META_WHATSAPP_PLANTILLA: "codigo_distrisel", META_API_URL: PROVEEDOR,
 };
 let servidor = null;

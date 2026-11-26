@@ -32,11 +32,13 @@ import {
   registrarFallo,
 } from "@/lib/intentos";
 import {
+  equiposValidosDesde,
   estadoSegundoFactor,
   exigeSegundoFactor,
   plazoDias,
   verificarSegundoFactor,
 } from "@/lib/segundo-factor";
+import { AVISO_CONTRASENA_LARGA, contrasenaDemasiadoLarga } from "@/lib/contrasenas";
 import {
   DISPOSITIVO_COOKIE,
   SEGUNDO_FACTOR_COOKIE,
@@ -127,6 +129,7 @@ export async function loginAction(
     const confiado = await dispositivoRecordado(
       store.get(DISPOSITIVO_COOKIE)?.value,
       user.id,
+      equiposValidosDesde(user.id),
     );
     if (!confiado) {
       store.set(
@@ -390,7 +393,7 @@ const registerSchema = z
     password: z
       .string()
       .min(8, "La contraseña debe tener al menos 8 caracteres.")
-      .max(200),
+      .refine((v) => !contrasenaDemasiadoLarga(v), AVISO_CONTRASENA_LARGA),
     confirm: z.string(),
     // Consentimiento expreso para la cuenta (LOPDP, art. 8): una casilla que hay
     // que marcar, no una frase al pie que se da por aceptada al pulsar el botón.

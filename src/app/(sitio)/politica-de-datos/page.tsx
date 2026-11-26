@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getSettings } from "@/lib/db";
 import { hasApiKey } from "@/lib/ai";
+import { geminiDemoActivo } from "@/lib/asistente/gemini";
 import { estadoIntegraciones } from "@/lib/integraciones";
 import { configuracionMensajeria, configuracionWhatsappCasos } from "@/lib/avisos/mensajeria";
 import { SectionHeading } from "@/components/ui";
 import {
-  CONSERVACION,
+  CONSERVACION, diasConservacionWhatsapp,
   DERECHOS,
   DIAS_RESPUESTA,
   VERSION_POLITICA,
@@ -160,6 +161,11 @@ export default function PoliticaDatosPage() {
             naturales después de vencer, salvo que tengamos pendiente responderle o una retención
             documentada. Las que terminan en pedido se conservan con él.
           </li>
+          <li>
+            Las conversaciones por WhatsApp de quien no tiene cuenta, una vez resueltas:{" "}
+            {diasConservacionWhatsapp()} días. Si nos pidió no recibir WhatsApp, guardamos solo su número y
+            la fecha, para no volver a escribirle.
+          </li>
           <li>Las páginas vistas del sitio: {CONSERVACION.visitasMeses} meses.</li>
         </ul>
       ),
@@ -187,6 +193,8 @@ export default function PoliticaDatosPage() {
               ` Si nos escribe por WhatsApp, su número, su nombre de perfil y sus mensajes nos llegan a través de ${proveedorWhatsapp}, en Estados Unidos, y los atendemos como un ticket de soporte; nuestras respuestas viajan por el mismo camino. Es necesario para atenderle por el canal que usted eligió (art. 60, núm. 4).`}
             {borradoresIA &&
               " Para ayudar al equipo de soporte a redactar, una persona de Distrisel puede pedir a la inteligencia artificial de Anthropic PBC, en Estados Unidos, un borrador de respuesta a su ticket. Se le envía el texto del caso sin su nombre, su empresa, su correo, sus teléfonos ni sus números de identificación, y lo que devuelve lo revisa esa persona antes de responderle. Si usted escribió esos datos de otra forma dentro del mensaje, pueden ir en el texto."}
+            {geminiDemoActivo() &&
+              " En la demostración académica local, los visitantes pueden optar por enviar su consulta a Google Gemini. El nivel gratuito puede utilizar el contenido para mejorar sus productos. No se deben introducir datos personales, comerciales ni confidenciales. Si no se acepta, se emplean respuestas locales."}
             {conIA &&
               " El asistente virtual puede usar inteligencia artificial de Anthropic PBC, en Estados Unidos, país que no tiene declaración de nivel adecuado de protección: solo le enviamos la conversación si usted lo acepta expresamente en el propio asistente, cada vez, después de explicárselo (art. 60, núm. 2). Si no lo acepta, el asistente le responde con nuestras preguntas frecuentes sin enviar nada fuera."}
           </p>

@@ -14,12 +14,12 @@
  * servidor.
  *
  * Este comando es para cargar varias de golpe. Una a una se cambian mejor desde
- * `/admin/equipos`, sin tocar el repositorio.
+ * `/admin/imagenes` (carpeta «Equipos que abastecemos»), sin tocar el repositorio.
  *
  * El recorte es «cubrir»: se llena el marco y se recorta lo que sobra, centrado.
  * Si una foto importante queda mal encuadrada, recórtela usted antes.
  *
- * Requiere playwright (ver CLAUDE.md). El trabajo lo hace Chromium porque el
+ * Requiere playwright (ver «Verificación» en el README). El trabajo lo hace Chromium porque el
  * proyecto ya lo trae para los recorridos y así no se añade una dependencia de
  * imágenes solo para esto.
  */

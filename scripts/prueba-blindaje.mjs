@@ -7,6 +7,7 @@
  *   node scripts/prueba-blindaje.mjs
  */
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import { SignJWT } from "jose";
 import Database from "better-sqlite3";
@@ -166,6 +167,50 @@ await adm.waitForTimeout(1000);
 ok(ruta(adm) === "/confirmar" && /Demasiados intentos/.test(await adm.innerText("body")),
    "cinco fallos la cierran un rato, también para la buena: no sirve para adivinar la contraseña");
 escribir("DELETE FROM intentos_ingreso");
+
+/* Lo mismo con el segundo factor de uno mismo: con una sesión robada o un equipo
+   sin bloquear no basta para quitarlo, cambiar los códigos de respaldo ni colar
+   una llave de acceso o una aplicación propias. */
+console.log("\nEl segundo factor propio, con una sesión vieja");
+{
+  // Las seis acciones, leídas del código: cada una lo exige en su propio cuerpo.
+  const fuente = readFileSync("src/app/actions/seguridad.ts", "utf8");
+  const ACCIONES = ["iniciarEnrolamientoAction", "desactivarAction", "opcionesLlaveAction",
+                    "registrarLlaveAction", "quitarLlaveAction", "renovarCodigosAction"];
+  const sinExigir = ACCIONES.filter((a) => {
+    const i = fuente.indexOf(`export async function ${a}(`);
+    const fin = fuente.indexOf("\nexport ", i + 1);
+    return i < 0 || !fuente.slice(i, fin < 0 ? undefined : fin).includes("await exigirIdentidadReciente()");
+  });
+  ok(sinExigir.length === 0,
+     `añadir o quitar un método y cambiar los códigos piden identidad reciente (${sinExigir.join(", ") || "las seis"})`);
+}
+const admId = fila("SELECT id FROM users WHERE email = 'admin@distrisel.com.ec'").id;
+const retosDe = () => fila("SELECT COUNT(*) AS n FROM retos_llave WHERE user_id = ?", admId).n;
+const enrolando = () => fila("SELECT COUNT(*) AS n FROM user_totp WHERE user_id = ?", admId).n;
+
+await adm.context().addCookies([{ ...actual, value: vieja }]);
+await adm.goto(BASE + "/portal/seguridad");
+const antesRetos = retosDe();
+await adm.click('button:has-text("Añadir llave de acceso")');
+await adm.waitForURL((u) => u.pathname === "/confirmar", { timeout: 8000 }).catch(() => {});
+ok(ruta(adm) === "/confirmar" && retosDe() === antesRetos,
+   `con la sesión vieja, añadir una llave de acceso pide confirmar: ni se prepara el reto (${ruta(adm)})`);
+
+await adm.goto(BASE + "/portal/seguridad");
+const antesTotp = enrolando();
+await adm.click('button:has-text("Activar la aplicación de autenticación")');
+await adm.waitForURL((u) => u.pathname === "/confirmar", { timeout: 8000 }).catch(() => {});
+ok(ruta(adm) === "/confirmar" && enrolando() === antesTotp,
+   `y activar una aplicación de autenticación, también (${ruta(adm)})`);
+
+// Con la sesión recién abierta se hace sin preguntar nada.
+await adm.context().addCookies([{ ...actual }]);
+await adm.goto(BASE + "/portal/seguridad");
+await adm.click('button:has-text("Activar la aplicación de autenticación")');
+await adm.waitForSelector("#codigo-enrolamiento", { timeout: 10000 }).catch(() => {});
+ok(ruta(adm) === "/portal/seguridad" && (await adm.locator("#codigo-enrolamiento").count()) === 1,
+   "recién entrado, se empieza sin que se pida nada más");
 
 /* ==================================================== bitácora sellada === */
 console.log("\nBitácora sellada");

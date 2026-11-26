@@ -15,7 +15,7 @@
  * para poder demostrar a qué texto dijo que sí cada persona (art. 8: informado
  * y específico). Cámbiela cada vez que cambie el texto de la política.
  */
-export const VERSION_POLITICA = "2026-11-25";
+export const VERSION_POLITICA = "2026-11-26";
 
 /**
  * Días para atender una solicitud de acceso, rectificación, eliminación u
@@ -40,6 +40,18 @@ export const CONSERVACION = {
    */
   cotizacionSinVentaDias: 7,
 } as const;
+
+/**
+ * Las conversaciones de WhatsApp sin cuenta, una vez resueltas, y los números
+ * que ya no tienen ninguna: un año por omisión, ajustable en el servidor con
+ * WHATSAPP_RETENTION_DAYS (de 30 a 3650). Lo de un cliente con cuenta se guarda
+ * con su cuenta, como sus demás tickets. Quien pidió la baja se recuerda —solo
+ * el número y la fecha—: olvidarlo sería volver a escribirle.
+ */
+export function diasConservacionWhatsapp(env: Record<string, string | undefined> = process.env): number {
+  const n = Number(env.WHATSAPP_RETENTION_DAYS);
+  return Number.isInteger(n) && n >= 30 && n <= 3650 ? n : 365;
+}
 
 export type TipoDerecho =
   | "acceso"

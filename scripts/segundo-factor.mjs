@@ -17,6 +17,7 @@
  * Al probar la plataforma en local, `exigir nadie` deja entrar con contraseña
  * a secas. No lo deje así en el servidor de verdad.
  */
+import "./entorno-consola.mjs";
 import Database from "better-sqlite3";
 import { sellarEntrada } from "../src/lib/sello-bitacora.ts";
 
@@ -78,6 +79,8 @@ function reiniciar(correo) {
     db.prepare("DELETE FROM totp_recuperacion WHERE user_id = ?").run(usuario.id);
     db.prepare("DELETE FROM llaves_acceso WHERE user_id = ?").run(usuario.id);
     db.prepare("DELETE FROM retos_llave WHERE user_id = ?").run(usuario.id);
+    // Los equipos recordados dejan de saltarse el código (src/lib/segundo-factor.ts).
+    db.prepare("UPDATE users SET dispositivos_desde = datetime('now') WHERE id = ?").run(usuario.id);
     anotar("2fa.reiniciado", `desde la consola, para ${usuario.name}`, usuario.id);
   })();
 

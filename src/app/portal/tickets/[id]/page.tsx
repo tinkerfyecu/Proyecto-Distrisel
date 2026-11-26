@@ -139,7 +139,7 @@ export default async function PortalTicketPage({ params }: { params: Promise<{ i
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section className="min-w-0 space-y-5" aria-label="Conversación">
-          <HiloTicket mensajes={mensajes} usuarioId={user.id} />
+          <HiloTicket mensajes={mensajes} usuarioId={user.id} entregas />
           <RedactorTicket
             ticketId={ticket.id}
             cliente={{

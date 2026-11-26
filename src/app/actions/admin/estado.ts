@@ -7,3 +7,11 @@ export interface AdminState {
   error?: string;
   fieldErrors?: Record<string, string>;
 }
+
+/** Lo que devuelven las acciones de las imágenes del sitio: dice de cuál se trata. */
+export interface ImagenState {
+  ok?: boolean;
+  error?: string;
+  clave?: string;
+  mensaje?: string;
+}

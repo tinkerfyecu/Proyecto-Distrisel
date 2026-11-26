@@ -4,11 +4,12 @@ import { useActionState, useEffect, useMemo, useRef, useState, useTransition } f
 import { replyTicketAction, type TicketState } from "@/app/actions/tickets";
 import { redactarConIAAction, sugerirRespuestasAction, type SugerenciaVista } from "@/app/actions/mesa";
 import { Alert } from "@/components/ui";
+import { IconoWhatsapp } from "./hilo";
 
 type Pestana = "cliente" | "whatsapp" | "interna";
 
 export type WhatsappVista =
-  | { modo: "plataforma"; proveedor: "meta" | "twilio"; telefono: string }
+  | { modo: "plataforma"; proveedor: "meta" | "twilio"; nota: string | null; telefono: string }
   | { modo: "manual"; motivo: "sin_proveedor" | "fuera_de_ventana"; telefono: string }
   | { modo: "sin_telefono" };
 
@@ -157,10 +158,12 @@ export function RedactorTicket({
             aria-selected={pestana === p.clave}
             onClick={() => setPestana(p.clave)}
             data-pestana={p.clave}
-            className={`-mb-px rounded-t-lg border-b-2 px-3 py-2 text-sm font-semibold transition ${
+            className={`-mb-px inline-flex items-center gap-1.5 rounded-t-lg border-b-2 px-3 py-2 text-sm font-semibold transition ${
               pestana === p.clave ? `${colorPestana(p.clave)} bg-surface` : "border-transparent text-fg-muted hover:text-fg"
             }`}
           >
+            {/* En verde aunque la pestaña no esté elegida: es el logotipo, y así se reconoce el canal de un vistazo. */}
+            {p.clave === "whatsapp" && <IconoWhatsapp className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />}
             {p.texto}
           </button>
         ))}
@@ -195,7 +198,7 @@ export function RedactorTicket({
             (whatsapp.modo === "sin_telefono"
               ? "Este caso no tiene un móvil al que escribir por WhatsApp."
               : whatsapp.modo === "plataforma"
-                ? `Se envía desde el WhatsApp de Distrisel a ${whatsapp.telefono}.`
+                ? `Se envía desde el WhatsApp de Distrisel a ${whatsapp.telefono}.${whatsapp.nota ? ` ${whatsapp.nota}` : ""} Sin precios: van en la cotización.`
                 : whatsapp.motivo === "fuera_de_ventana"
                   ? `Pasaron más de 24 horas desde el último WhatsApp del cliente: WhatsApp solo deja escribirle desde su teléfono. Se abre su WhatsApp con el texto, y aquí queda registrado.`
                   : `WhatsApp no está conectado a la plataforma: se abre su WhatsApp con el texto para ${whatsapp.telefono}, y aquí queda registrado.`)}
@@ -313,7 +316,7 @@ export function RedactorTicket({
         )}
 
         {estado.error && <Alert tone="danger">{estado.error}</Alert>}
-        {estado.ok && <Alert tone="success">Enviado.</Alert>}
+        {estado.ok && (estado.aviso ? <Alert tone="warn">{estado.aviso}</Alert> : <Alert tone="success">Enviado.</Alert>)}
 
         <textarea
           name="body"

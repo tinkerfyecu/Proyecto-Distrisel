@@ -304,6 +304,7 @@ export function quitarAutenticador(userId: number, actor: { id: number; name: st
       db.prepare("SELECT COUNT(*) AS n FROM llaves_acceso WHERE user_id = ?").get(userId) as { n: number }
     ).n;
     if (!llaves) db.prepare("DELETE FROM totp_recuperacion WHERE user_id = ?").run(userId);
+    olvidarEquipos(userId);
   })();
   audit({
     actorId: actor.id,
@@ -330,6 +331,7 @@ export function desactivarSegundoFactor(
     db.prepare("DELETE FROM totp_recuperacion WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM llaves_acceso WHERE user_id = ?").run(userId);
     db.prepare("DELETE FROM retos_llave WHERE user_id = ?").run(userId);
+    olvidarEquipos(userId);
   })();
 
   audit({
@@ -340,4 +342,24 @@ export function desactivarSegundoFactor(
     entityId: userId,
     detail: detalle,
   });
+}
+
+/* ------------------------------------------------- equipos recordados -- */
+
+/** Ningún equipo recordado hasta ahora vuelve a saltarse el código. */
+export function olvidarEquipos(userId: number): void {
+  db.prepare("UPDATE users SET dispositivos_desde = datetime('now') WHERE id = ?").run(userId);
+}
+
+/**
+ * Desde cuándo (en segundos) vale un equipo recordado de esta cuenta: el último
+ * cambio de contraseña o la última vez que se quitó un método. Un equipo
+ * recordado antes, con una contraseña robada, no se salta el código nuevo.
+ */
+export function equiposValidosDesde(userId: number): number {
+  const f = db
+    .prepare("SELECT password_changed_at AS pwd, dispositivos_desde AS eq FROM users WHERE id = ?")
+    .get(userId) as { pwd: string | null; eq: string | null } | undefined;
+  const segundos = (t: string | null | undefined) => (t ? Math.floor(Date.parse(t.replace(" ", "T") + "Z") / 1000) : 0);
+  return Math.max(segundos(f?.pwd), segundos(f?.eq));
 }

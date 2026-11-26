@@ -61,11 +61,13 @@ const ACCIONES_PUBLICAS = {
 };
 /** Las rutas que responden sin sesión, y por qué. */
 const RUTAS_PUBLICAS = {
-  "equipos/[clave]/route.ts": "las fotografías de la portada, que ve cualquiera",
+  "imagenes/[clave]/route.ts": "las fotografías que sustituyen a los dibujos del sitio, que ve cualquiera",
+  "equipos/[clave]/route.ts": "la dirección de antes de esas mismas fotografías, que sirve lo mismo",
   "sesion/latido/route.ts": "no devuelve nada; quien mueve la sesión es el middleware",
   "api/integraciones/listosoft/route.ts": "la llama otro sistema; la protege una firma HMAC, no una sesión",
   "api/whatsapp/route.ts": "la llama Meta o Twilio con los WhatsApp que llegan; la protege su firma, y sin el secreto no existe",
   "api/cotizaciones/mantenimiento/route.ts": "la llama el cron de la plataforma; la protege una clave, y sin ella no existe",
+  "api/salud/route.ts": "la comprobación de salud de Docker y del vigía: solo dice {ok}, nada más",
 };
 
 const sinComprobar = [];
@@ -179,6 +181,7 @@ const NOMBRE = { anonimo: "sin sesión", customer: "cliente", employee: "emplead
  */
 const REDIRIGEN = {
   "/admin/mensajes": ["/portal/tickets", "«Mensajes web» se unió a los tickets: lleva a los del canal Web"],
+  "/admin/equipos": ["/admin/imagenes", "«Fotos de equipos» es ahora una carpeta de «Imágenes del sitio»"],
 };
 for (const [figura, p] of Object.entries(figuras)) {
   const malas = [];

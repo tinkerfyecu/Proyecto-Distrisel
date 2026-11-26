@@ -5,6 +5,7 @@ import { encolarMensaje, mensajeCaducado } from "./datos/avisos";
 import { enviarMensajeAhora } from "./avisos/correo";
 import { canalesConfigurados, enmascararTelefono, textoCodigo, type CanalCodigo } from "./avisos/mensajeria";
 import { cuotaPorRed } from "./intentos";
+import { claveServidor } from "./clave-servidor.ts";
 import type { Enlace } from "./enlaces";
 
 /**
@@ -38,9 +39,7 @@ export function minutosCodigo(): number {
 }
 
 function clave(): Buffer {
-  const base =
-    process.env.SESSION_SECRET ?? "distrisel-clave-de-desarrollo-no-usar-en-produccion";
-  return createHash("sha256").update(`distrisel.codigo.v1:${base}`).digest();
+  return createHash("sha256").update(`distrisel.codigo.v1:${claveServidor()}`).digest();
 }
 
 /** Firma atada al reto: el mismo código en otro reto firma distinto. */

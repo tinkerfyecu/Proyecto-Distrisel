@@ -24,13 +24,15 @@ yarn-debug.log*
 yarn-error.log*
 .vercel
 
-# Artefactos locales de verificación
+# Archivos locales de verificación
 Dockerfile.verify
 ca-bundle-sandbox.crt
 
 # Salida generada de la demostración
 demo/distrisel-demo.html
 demo/envuelto.html
+demo/distrisel-demo-limpia.html
+demo/envuelto-limpia.html
 demo/captura-*.png
 demo/node_modules
 
@@ -41,3 +43,4 @@ fotos-origen/
 
 # Paquetes para descargar: se generan con scripts/paquete.mjs
 paquetes/
+respaldos/
