@@ -223,18 +223,20 @@ await atajo("Por cotizar", "/portal/pedidos", 'input[name="orderId"]');
 await atajo("Sin asignar", "/portal/tickets", "#contenido table tbody tr");
 await atajo("Urgentes", "/portal/tickets", "#contenido table tbody tr");
 
+// Capturas para revisar a ojo, solo si se pide una carpeta: CAPTURAS=/ruta node …
+const CAPTURAS = process.env.CAPTURAS;
 await p.setViewportSize({ width: 1280, height: 1500 });
 await p.goto(BASE + "/admin/negocio");
 await p.waitForTimeout(600);
-await p.screenshot({ path: "/tmp/claude-0/-home-user-Website-test/4e41e737-7318-5f91-a387-8f44c97b80a4/scratchpad/negocio-claro.png" });
+if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/negocio-claro.png` });
 await p.emulateMedia({ colorScheme: "dark" });
 await p.reload();
 await p.waitForTimeout(600);
-await p.screenshot({ path: "/tmp/claude-0/-home-user-Website-test/4e41e737-7318-5f91-a387-8f44c97b80a4/scratchpad/negocio-oscuro.png" });
+if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/negocio-oscuro.png` });
 await p.emulateMedia({ colorScheme: "light" });
 await p.goto(BASE + "/portal/pedidos/nueva");
 await p.waitForTimeout(400);
-await p.screenshot({ path: "/tmp/claude-0/-home-user-Website-test/4e41e737-7318-5f91-a387-8f44c97b80a4/scratchpad/venta-nueva.png" });
+if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/venta-nueva.png` });
 
 await navegador.close();
 db.close();

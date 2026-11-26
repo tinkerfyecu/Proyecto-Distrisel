@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
+import { claveServidor } from "./clave-servidor.ts";
 import {
   COTIZACION_COOKIE,
   SEGUIMIENTO_COOKIE,
@@ -60,9 +61,7 @@ export function nuevoPin(): string {
 }
 
 function clavePin(): Buffer {
-  const base =
-    process.env.SESSION_SECRET ?? "distrisel-clave-de-desarrollo-no-usar-en-produccion";
-  return createHash("sha256").update(`distrisel.pin.v1:${base}`).digest();
+  return createHash("sha256").update(`distrisel.pin.v1:${claveServidor()}`).digest();
 }
 
 /** La firma del código va atada al enlace: el mismo código en otro enlace firma distinto. */

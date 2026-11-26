@@ -27,3 +27,18 @@ function hashSenuelo(): string {
 export function compararContrasena(texto: string, guardado: string | null | undefined): boolean {
   return bcrypt.compareSync(texto, guardado ?? hashSenuelo());
 }
+
+/**
+ * bcrypt solo mira los primeros 72 bytes: lo que va detrás no cuenta, y dos
+ * contraseñas que solo difieren a partir de ahí abren la misma cuenta. Antes se
+ * admitían hasta 200 caracteres, así que una frase larga daba una seguridad que
+ * no tenía. Se mide en bytes, no en letras: una «ñ» o una tilde ocupan dos.
+ */
+export const MAXIMO_BYTES_CONTRASENA = 72;
+
+export function contrasenaDemasiadoLarga(texto: string): boolean {
+  return new TextEncoder().encode(texto).length > MAXIMO_BYTES_CONTRASENA;
+}
+
+export const AVISO_CONTRASENA_LARGA =
+  "Como máximo 72 caracteres (algo menos si lleva tildes o eñes).";

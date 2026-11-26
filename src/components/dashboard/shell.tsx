@@ -140,7 +140,9 @@ export function DashboardShell({
   return (
     <div className="min-h-screen lg:flex">
       {/* Barra lateral en escritorio */}
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-4 border-r border-border-base bg-bg-elevated px-4 py-5 lg:flex">
+      {/* Con su propio desplazamiento: el menú de administración ya no cabe en una
+          pantalla de portátil, y sin él «Cerrar sesión» quedaba fuera de alcance. */}
+      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-border-base bg-bg-elevated px-4 py-5 lg:flex">
         <Link href="/" aria-label="Distrisel, ir al inicio">
           <Logo compact />
         </Link>

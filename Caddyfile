@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------------------
+# Caddy delante de la plataforma, en el servidor de producción.
+#
+#  · HTTPS automático: pide y renueva solo los certificados de Let's Encrypt
+#    para los dos dominios, en cuanto el DNS apunta al servidor y los puertos
+#    80 y 443 están abiertos. Nada que programar ni que renovar a mano.
+#  · Todo lo que llega por http pasa a https (lo hace Caddy por su cuenta).
+#  · El dominio sin «www» redirige, con un 301 permanente, al dominio con «www»,
+#    que es la única dirección canónica (NEXT_PUBLIC_SITE_URL).
+#
+# Los dominios salen del .env del servidor (DOMINIO y DOMINIO_RAIZ), así que el
+# mismo archivo sirve para probar en local: DOMINIO=www.localhost y
+# DOMINIO_RAIZ=localhost usan la autoridad de certificación interna de Caddy.
+# ---------------------------------------------------------------------------
+
+{$DOMINIO_RAIZ:distrisel.com} {
+	redir https://{$DOMINIO:www.distrisel.com}{uri} permanent
+}
+
+{$DOMINIO:www.distrisel.com} {
+	# Comprime lo que la plataforma no comprime (Next ya lo hace con lo suyo).
+	encode zstd gzip
+
+	# La plataforma escucha solo dentro de la red de Docker, en el 3000.
+	# Caddy añade X-Forwarded-For y X-Forwarded-Proto, que la plataforma usa
+	# para el límite de intentos por red y para saber que la página llegó por
+	# https (PROXIES_DE_CONFIANZA=1: solo confía en el último salto, que es él).
+	reverse_proxy distrisel:3000
+
+	# Las cabeceras de seguridad las pone la plataforma; aquí solo se quita la
+	# que anuncia el servidor.
+	header -Server
+}

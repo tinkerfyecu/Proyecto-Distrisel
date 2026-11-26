@@ -6,7 +6,8 @@
  * en el mismo proceso (`prueba-retencion.mjs`) contra lo que piden las API.
  * Quien envía es `correo.ts`, con la misma bandeja que los correos.
  *
- * Sin «server-only» y sin importar nada del proyecto, por lo mismo.
+ * Sin «server-only», por lo mismo; lo único que importa es la configuración
+ * de WhatsApp, que es tan pura como esto (`../whatsapp/config.ts`).
  *
  * Proveedores:
  *   SMS        Twilio (Programmable Messaging).
@@ -18,6 +19,8 @@
  * plantilla, Twilio manda el texto tal cual, que solo llega dentro de las 24
  * horas siguientes a un mensaje del cliente o en su entorno de pruebas.
  */
+
+import { configuracionWhatsapp } from "../whatsapp/config.ts";
 
 export type CanalCodigo = "sms" | "whatsapp";
 
@@ -100,24 +103,24 @@ export function configuracionMensajeria(env: Entorno = process.env): ConfigMensa
   const twilio = twilioDe(env);
   const sms = twilio && (twilio.remitenteSms || twilio.servicio) ? { proveedor: "twilio" as const, twilio } : null;
 
+  // WhatsApp sale de la configuración central: WHATSAPP_ENABLED, el token, el
+  // número y la plantilla de los códigos (src/lib/whatsapp/config.ts).
   let whatsapp: ConfigMensajeria["whatsapp"] = null;
-  const elegido = (env.WHATSAPP_PROVEEDOR || "").toLowerCase();
-  if (elegido === "meta") {
-    if (env.META_WHATSAPP_TOKEN && env.META_WHATSAPP_PHONE_NUMBER_ID && env.META_WHATSAPP_PLANTILLA) {
-      whatsapp = {
-        proveedor: "meta",
-        meta: {
-          url: (env.META_API_URL || "https://graph.facebook.com").replace(/\/$/, ""),
-          version: env.META_WHATSAPP_VERSION || "v21.0",
-          token: env.META_WHATSAPP_TOKEN,
-          numero: env.META_WHATSAPP_PHONE_NUMBER_ID,
-          plantilla: env.META_WHATSAPP_PLANTILLA,
-          idioma: env.META_WHATSAPP_IDIOMA || "es",
-          boton: env.META_WHATSAPP_BOTON !== "0",
-        },
-      };
-    }
-  } else if (elegido === "twilio" && twilio?.remitenteWhatsapp) {
+  const wa = configuracionWhatsapp(env);
+  if (wa.proveedor === "meta" && wa.meta && wa.plantillas.codigo) {
+    whatsapp = {
+      proveedor: "meta",
+      meta: {
+        url: wa.meta.url,
+        version: wa.meta.version,
+        token: wa.meta.token,
+        numero: wa.meta.numero,
+        plantilla: wa.plantillas.codigo,
+        idioma: wa.plantillas.idioma,
+        boton: wa.plantillas.botonCodigo,
+      },
+    };
+  } else if (wa.proveedor === "twilio" && twilio?.remitenteWhatsapp) {
     whatsapp = { proveedor: "twilio", twilio };
   }
   return { sms, whatsapp };
@@ -227,28 +230,28 @@ export type ConfigWhatsappCasos =
   | { proveedor: "twilio"; twilio: ConfigTwilio };
 
 export function configuracionWhatsappCasos(env: Entorno = process.env): ConfigWhatsappCasos | null {
-  const elegido = (env.WHATSAPP_PROVEEDOR || "").toLowerCase();
-  if (elegido === "meta" && env.META_WHATSAPP_TOKEN && env.META_WHATSAPP_PHONE_NUMBER_ID) {
-    return {
-      proveedor: "meta",
-      meta: {
-        url: (env.META_API_URL || "https://graph.facebook.com").replace(/\/$/, ""),
-        version: env.META_WHATSAPP_VERSION || "v21.0",
-        token: env.META_WHATSAPP_TOKEN,
-        numero: env.META_WHATSAPP_PHONE_NUMBER_ID,
-      },
-    };
+  const wa = configuracionWhatsapp(env);
+  if (wa.proveedor === "meta" && wa.meta) {
+    const { url, version, token, numero } = wa.meta;
+    return { proveedor: "meta", meta: { url, version, token, numero } };
   }
   const twilio = twilioDe(env);
-  if (elegido === "twilio" && twilio?.remitenteWhatsapp) return { proveedor: "twilio", twilio };
+  if (wa.proveedor === "twilio" && twilio?.remitenteWhatsapp) return { proveedor: "twilio", twilio };
   return null;
 }
 
 /** Horas que WhatsApp deja escribir texto libre tras el último mensaje del cliente. */
 export const VENTANA_WHATSAPP_HORAS = 24;
 
-/** Un texto libre a un cliente, dentro de la ventana de atención. */
-export function peticionWhatsappTexto(cfg: ConfigWhatsappCasos, datos: { destino: string; texto: string }): Peticion {
+/**
+ * Un texto libre a un cliente, dentro de la ventana de atención. La referencia
+ * (`biz_opaque_callback_data`) vuelve en cada aviso de estado de Meta: con ella
+ * se sabe qué mensaje es aunque la respuesta del envío se perdiera.
+ */
+export function peticionWhatsappTexto(
+  cfg: ConfigWhatsappCasos,
+  datos: { destino: string; texto: string; referencia?: string },
+): Peticion {
   if (cfg.proveedor === "meta") {
     const m = cfg.meta;
     return {
@@ -261,6 +264,7 @@ export function peticionWhatsappTexto(cfg: ConfigWhatsappCasos, datos: { destino
         to: datos.destino.replace(/^\+/, ""),
         type: "text",
         text: { preview_url: false, body: datos.texto },
+        ...(datos.referencia ? { biz_opaque_callback_data: datos.referencia.slice(0, 512) } : {}),
       }),
     };
   }

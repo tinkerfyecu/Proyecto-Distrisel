@@ -12,11 +12,11 @@
  *   1. `NEXT_PUBLIC_SITE_URL`, si se configura a mano.
  *   2. `RENDER_EXTERNAL_URL`, que Render define solo en cada servicio: la
  *      demostración desplegada acierta su propia dirección sin configurar nada.
- *   3. El dominio de la empresa, que es donde vivirá la plataforma cuando
- *      reemplace al sitio actual.
+ *   3. El dominio oficial de Distrisel, con «www»: el dominio sin «www» redirige
+ *      a este (ver Caddyfile), así que es la única dirección canónica.
  */
 
-const DOMINIO_DE_LA_EMPRESA = "https://ferhing.com";
+const DOMINIO_DE_LA_EMPRESA = "https://www.distrisel.com";
 
 /** Deja el origen limpio (sin ruta ni barra final) o `null` si no es una dirección. */
 function origen(valor: string | undefined): string | null {

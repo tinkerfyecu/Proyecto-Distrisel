@@ -1,37 +1,39 @@
-# Levanta la plataforma completa con un solo comando:
+# Para probar la plataforma en local, con un solo comando:
 #
-#   docker compose up
+#   docker compose up --build
 #
-# Después abra http://localhost:3000
+# Después abra http://localhost:3000. Producción es otra cosa: con HTTPS, el
+# dominio y las copias diarias, en docker-compose.produccion.yml.
 #
-# La primera vez deja el catálogo cargado y ninguna cuenta. Para tener el
-# primer administrador, arranque con su correo y su nombre:
+# La primera vez deja el catálogo cargado y ninguna cuenta. El primer
+# administrador se crea desde la consola, con una contraseña provisional que se
+# enseña una vez y se cambia al entrar:
 #
-#   ADMIN_EMAIL=gerencia@distrisel.com.ec ADMIN_NAME="Nombre Apellido" docker compose up
-#
-# y busque en el registro la contraseña provisional (se cambia al entrar).
+#   docker compose exec distrisel node scripts/usuarios.mjs crear <correo> "<Nombre>" admin
 #
 # La base de datos vive en el volumen `distrisel-datos`, así que los pedidos y
 # tickets siguen ahí al reiniciar. Para empezar de cero:
 #   docker compose down -v && docker compose up --build
 
 services:
-  web:
+  distrisel:
     build: .
     image: distrisel-plataforma
     ports:
       - "3000:3000"
     environment:
-      # Fije este valor en un despliegue real; si se omite, el contenedor
-      # genera una clave y la guarda en el volumen.
+      # Sin valor, el contenedor genera una clave y la guarda en el volumen
+      # (solo para probar: en producción va en el .env del servidor).
       SESSION_SECRET: ${SESSION_SECRET:-}
       # Opcional: habilita las respuestas generadas del asistente virtual.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5}
-      # El primer administrador; solo se crea si no hay ninguno activo.
-      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
-      ADMIN_NAME: ${ADMIN_NAME:-}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
+      # El correo de los avisos (forma de Resend). Sin la clave y el remitente,
+      # los correos esperan en la bandeja y salen cuando se configuran.
+      CORREO_API_URL: ${CORREO_API_URL:-https://api.resend.com/emails}
+      CORREO_API_CLAVE: ${CORREO_API_CLAVE:-}
+      CORREO_REMITENTE: ${CORREO_REMITENTE:-}
     volumes:
       - distrisel-datos:/data
     restart: unless-stopped

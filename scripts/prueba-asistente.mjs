@@ -273,12 +273,18 @@ function guion(cuerpo) {
   return { texto: "Con gusto le ayudo con su consulta sobre Distrisel." };
 }
 
+/** Con la API «caída», todo contesta 500, como cuando Anthropic tiene una avería. */
+let apiCaida = false;
 const api = createServer((req, res) => {
   let datos = "";
   req.on("data", (c) => (datos += c));
   req.on("end", async () => {
     const cuerpo = JSON.parse(datos || "{}");
     recibidas.push(cuerpo);
+    if (apiCaida) {
+      res.writeHead(500, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ type: "error", error: { type: "api_error", message: "caída" } }));
+    }
     if (cuerpo.output_config?.format) {
       // El clasificador: lento a propósito, para que la respuesta llegue antes.
       await espera(700);
@@ -429,6 +435,19 @@ ok(consulta(RUTA_C, "SELECT COUNT(*) AS n FROM tickets WHERE source = 'chatbot'"
 const rara = await preguntar(BASE_C, [u("Ticket con categoría rara")], conIA);
 ok(!rara.ticket && consulta(RUTA_C, "SELECT COUNT(*) AS n FROM tickets WHERE source = 'chatbot'")[0].n === ticketsAntes + 1,
    "ni uno con datos que no cumplen el formato");
+
+// Si la API cae, contestan las preguntas frecuentes guardadas: lo mismo que sin clave.
+apiCaida = true;
+const caida = await preguntar(BASE_C, [u("¿Qué requisitos necesito para ser cliente de Distrisel?")], conIA);
+apiCaida = false;
+ok(!caida.error && caida.texto.length > 40 && !/no está disponible/.test(caida.texto),
+   "si la API de IA no contesta, responde con las preguntas frecuentes guardadas, no con «no disponible»");
+const anotado = consulta(RUTA_C, "SELECT fallos_seguidos, ultimo_error FROM servicios_estado WHERE servicio = 'asistente_ia'")[0];
+ok(anotado?.fallos_seguidos >= 1 && /500/.test(anotado.ultimo_error ?? ""),
+   "y el fallo queda anotado para «Estado del sistema»");
+const sigue = await preguntar(BASE_C, [u("¿Cuál es la viscosidad del Fuel Oil?")], conIA);
+ok(!sigue.error && consulta(RUTA_C, "SELECT fallos_seguidos FROM servicios_estado WHERE servicio = 'asistente_ia'")[0]?.fallos_seguidos === 0,
+   "al volver la API, la siguiente respuesta ya es del modelo y el contador de fallos vuelve a cero");
 
 parar();
 rmSync(carpeta, { recursive: true, force: true });

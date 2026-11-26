@@ -1,8 +1,14 @@
-import type { NextConfig } from "next";
-
-const nextConfig: NextConfig = {
+/**
+ * En JavaScript y no en TypeScript a propósito: para leer un next.config.ts al
+ * arrancar, Next necesita TypeScript, que es de desarrollo y no está en la imagen
+ * de producción; sin él, el contenedor intentaba instalarlo desde npm en cada
+ * arranque (y sin red, no arrancaba).
+ *
+ * @type {import("next").NextConfig}
+ */
+const nextConfig = {
   reactStrictMode: true,
-  // better-sqlite3 is a native addon: keep it external to the server bundle.
+  // better-sqlite3 es un módulo nativo: se queda fuera del paquete del servidor.
   serverExternalPackages: ["better-sqlite3"],
   poweredByHeader: false,
   async headers() {

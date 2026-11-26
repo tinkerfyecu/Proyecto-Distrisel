@@ -6,7 +6,7 @@ import { estadoIntegraciones } from "@/lib/integraciones";
 import { configuracionMensajeria, configuracionWhatsappCasos } from "@/lib/avisos/mensajeria";
 import { SectionHeading } from "@/components/ui";
 import {
-  CONSERVACION,
+  CONSERVACION, diasConservacionWhatsapp,
   DERECHOS,
   DIAS_RESPUESTA,
   VERSION_POLITICA,
@@ -159,6 +159,11 @@ export default function PoliticaDatosPage() {
             Las cotizaciones que no terminan en venta: {CONSERVACION.cotizacionSinVentaDias} días
             naturales después de vencer, salvo que tengamos pendiente responderle o una retención
             documentada. Las que terminan en pedido se conservan con él.
+          </li>
+          <li>
+            Las conversaciones por WhatsApp de quien no tiene cuenta, una vez resueltas:{" "}
+            {diasConservacionWhatsapp()} días. Si nos pidió no recibir WhatsApp, guardamos solo su número y
+            la fecha, para no volver a escribirle.
           </li>
           <li>Las páginas vistas del sitio: {CONSERVACION.visitasMeses} meses.</li>
         </ul>

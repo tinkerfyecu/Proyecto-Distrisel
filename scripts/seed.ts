@@ -1,6 +1,7 @@
 /**
- * Siembra la base de datos con el contenido real de Distrisel y con datos de
- * demostración (usuarios de las cuatro figuras, tickets, pedidos).
+ * Siembra la base de datos con el contenido real de Distrisel (scripts/contenido.mjs)
+ * y, encima, datos de demostración (usuarios de las cuatro figuras, tickets,
+ * pedidos).
  *
  * Uso:  npm run db:seed      (recrear desde cero: npm run db:reset)
  *
@@ -8,22 +9,24 @@
  * publicar: `npm run db:produccion`.
  */
 import bcrypt from "bcryptjs";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { audit, db, setSetting } from "../src/lib/db.ts";
-import { PRODUCTOS_INICIALES } from "../src/lib/catalogo-inicial.ts";
-import { PREDEFINIDAS_INICIALES } from "../src/lib/mesa/predefinidas-iniciales.ts";
+import { audit, db } from "../src/lib/db.ts";
+import {
+  sembrarAjustes,
+  sembrarFotos,
+  sembrarPredefinidas,
+  sembrarPreguntas,
+  sembrarProductos,
+} from "./contenido.mjs";
 
 /*
  * Esta siembra crea cuentas con contraseñas conocidas —están en el README y en
  * la demostración pública—, entre ellas un administrador completo. En un
  * servidor publicado eso es una puerta abierta: quien haya visto la
  * demostración entra como administrador. Por eso se niega a correr en
- * producción. Para dejar una base publicable está `npm run db:produccion`, que
- * la usa para el catálogo y retira las cuentas en el acto; es el único que
- * pasa PERMITIR_DEMO, y lo hace sabiendo lo que hace.
+ * producción, sin excepciones: la base de lanzamiento (`npm run db:produccion`)
+ * siembra el contenido por su cuenta y no pasa por aquí.
  */
-if (process.env.NODE_ENV === "production" && process.env.PERMITIR_DEMO !== "1") {
+if (process.env.NODE_ENV === "production") {
   console.error(
     "\nEsta es la siembra de demostración: crea cuentas con contraseñas públicas,\n" +
       "entre ellas un administrador. No se ejecuta en producción.\n\n" +
@@ -68,26 +71,6 @@ if (alreadySeeded()) {
   );
   process.exit(0);
 }
-
-/* ------------------------------------------------------------- productos -- */
-
-// El catálogo vive en un módulo propio porque también lo leen la revisión que
-// pone al día una base ya creada y la demostración de un solo archivo.
-const products = PRODUCTOS_INICIALES.map((p) => ({
-  ...p,
-  specs: JSON.stringify(p.specs),
-  sectors: JSON.stringify(p.sectors),
-  price_ref: null,
-}));
-
-const insertProduct = db.prepare(`
-  INSERT INTO products
-    (slug, name, tagline, category, summary, characteristics, uses, specs,
-     sectors, unit, price_ref, min_order, accent, active, sort_order, sector, hoja_seguridad)
-  VALUES
-    (@slug, @name, @tagline, @category, @summary, @characteristics, @uses, @specs,
-     @sectors, @unit, @price_ref, @min_order, @accent, 1, @sort_order, @sector, @hoja_seguridad)
-`);
 
 /* -------------------------------------------------------------- usuarios -- */
 
@@ -174,102 +157,12 @@ const insertUser = db.prepare(`
 
 /* ------------------------------------------------------------------ FAQs -- */
 
-const faqs = [
-  {
-    category: "Ser cliente",
-    question: "¿Cómo puedo convertirme en cliente de Distrisel?",
-    answer:
-      "Debe presentar un oficio dirigido al Presidente Ejecutivo de la Comercializadora expresando su interés de adquirir combustibles, indicando los productos requeridos, los volúmenes promedio mensuales y el uso que se les dará. Junto al oficio se adjunta la documentación de persona natural o jurídica según corresponda. Una vez cumplidos los requisitos, Distrisel solicita a EP PETROECUADOR la asignación de su código de consumo.",
-  },
-  {
-    category: "Ser cliente",
-    question: "¿Qué documentos necesita una persona natural?",
-    answer:
-      "Registro Único de Contribuyentes (RUC) indicando la dirección de la matriz y las direcciones de consumo; cédula de ciudadanía y certificado de votación; nombre del propietario con números de teléfono y fax; dirección del cliente y del lugar de consumo; e información técnica: capacidad de almacenamiento y detalle de la maquinaria con número de serie, marca y consumo de combustible por hora y por día.",
-  },
-  {
-    category: "Ser cliente",
-    question: "¿Qué documentos necesita una persona jurídica?",
-    answer:
-      "Copia del nombramiento del Representante Legal registrado en la Superintendencia de Compañías; copia de su cédula de identidad; Registro Único de Contribuyentes indicando la dirección de la matriz y las direcciones de consumo; copia de las escrituras de constitución de la empresa; e información técnica: capacidad de almacenamiento y detalle de la maquinaria con número de serie, marca y consumo por hora y por día.",
-  },
-  {
-    category: "Ser cliente",
-    question: "¿Qué permisos habilitantes debo incluir?",
-    answer:
-      "Debe incluir todos los permisos habilitantes vigentes solicitados por los entes de control según el segmento al que corresponda: por ejemplo, Autorización de Catastro Industrial, permiso de pesca, permiso de tráfico o matrículas de armador. También debe indicar el nombre de la persona delegada por la empresa para el trámite, con sus números de contacto y correo electrónico.",
-  },
-  {
-    category: "Productos",
-    question: "¿Qué productos comercializa Distrisel?",
-    answer:
-      "Vendemos combustibles para dos sectores. Al sector industrial: Diesel 2 Industrial, Diesel 2 Camaronero, Diesel Premium Industrial, Diesel Premium Camaronero, Gasolina Extra con Etanol Industrial y Camaronero, y Fuel Oil. Al sector naviero: Diesel 2 Nacional, Diesel Premium Marino o Nacional, Diesel 2 Pesquero y Diesel 2 Atunero. La ficha de cada producto, en la sección Productos, tiene su hoja de seguridad de EP PETROECUADOR.",
-  },
-  {
-    category: "Productos",
-    question: "¿Qué producto conviene a una caldera industrial?",
-    answer:
-      "Para generación de vapor se utilizan tanto Diesel 2 como Fuel Oil. El Fuel Oil resulta más económico por unidad de energía y es habitual en industria pesada como cementeras e ingenios azucareros, pero exige precalentamiento para su bombeo. El Diesel 2 simplifica el manejo y es preferible cuando no se dispone de sistema de precalentamiento. Nuestro equipo técnico puede evaluar su instalación y recomendar la mejor opción.",
-  },
-  {
-    category: "Productos",
-    question: "¿Qué es el IFO y cómo se prepara?",
-    answer:
-      "El IFO (Intermediate Fuel Oil) es el combustible que utiliza el sector naviero internacional para el consumo de máquinas principales. Se obtiene diluyendo Fuel Oil con Diesel 1 o Diesel 2 hasta alcanzar la viscosidad requerida por el motor. Distrisel brinda asesoría técnica para definir la mezcla adecuada.",
-  },
-  {
-    category: "Pedidos",
-    question: "¿Cuál es el volumen mínimo de pedido?",
-    answer:
-      "El volumen mínimo depende del producto y de la modalidad de entrega. De forma referencial: 1.000 galones para Diesel 2, 2.000 galones para el diesel naviero nacional y 4.000 galones para Fuel Oil; en los demás productos se acuerda al cotizar. Los clientes registrados pueden solicitar una cotización desde su panel y nuestro equipo comercial confirma disponibilidad y condiciones.",
-  },
-  {
-    category: "Pedidos",
-    question: "¿Cómo solicito una cotización?",
-    answer:
-      "Si ya es cliente registrado, ingrese a su panel y use la opción «Nueva solicitud» indicando producto, volumen, dirección de entrega y fecha deseada. Recibirá la cotización a través de la misma plataforma. Si aún no es cliente, escríbanos desde la página de contacto y le indicaremos el proceso de habilitación.",
-  },
-  {
-    category: "Facturación",
-    question: "¿Distrisel emite factura electrónica?",
-    answer:
-      "Sí. Distrisel emite comprobantes electrónicos conforme a la normativa del SRI. Los clientes registrados pueden consultar y descargar sus comprobantes desde el portal, y reciben una copia en el correo electrónico registrado en sus preferencias.",
-  },
-  {
-    category: "Soporte",
-    question: "¿Cómo contacto al equipo de soporte?",
-    answer:
-      "Puede abrir un ticket desde su panel de cliente, escribirnos desde la página de contacto o conversar con nuestro asistente virtual. Si el asistente no resuelve su consulta, la deriva automáticamente a un ejecutivo humano creando un ticket con todo el historial de la conversación.",
-  },
-  {
-    category: "Soporte",
-    question: "¿Dónde están ubicados y cuál es su horario?",
-    answer:
-      "Nuestras oficinas están en General Robles 415 y Francisco Segura, Guayaquil, Ecuador. Atendemos de lunes a viernes de 08:00 a 17:00. PBX: (04) 244 0380 / (04) 234 3168. Celular: 099 795 9852. Correo: ferhing@iclaro.com.ec.",
-  },
-  {
-    category: "Empresa",
-    question: "¿Cuál es la misión de Distrisel?",
-    answer:
-      "Somos una comercializadora de combustibles, con un equipo profesional, que asume el compromiso de distribuir nuestros productos al sector industrial y naviero del Ecuador de una manera responsable.",
-  },
-  {
-    category: "Empresa",
-    question: "¿Qué servicios adicionales ofrecen?",
-    answer:
-      "Además de la venta de combustible brindamos asesoría técnica, coordinación logística de despachos y acompañamiento en los trámites ante los entes de control. También ofrecemos facturación electrónica y acceso al sistema de gestión para clientes.",
-  },
-];
-
-const insertFaq = db.prepare(
-  `INSERT INTO faqs (question, answer, category, sort_order, active)
-   VALUES (?, ?, ?, ?, 1)`,
-);
 
 /* ------------------------------------------------------------- ejecución -- */
 
 const seed = db.transaction(() => {
-  for (const p of products) insertProduct.run(p);
+  // El contenido, el mismo de la base de lanzamiento (scripts/contenido.mjs).
+  sembrarProductos(db);
 
   for (const u of users) {
     insertUser.run({
@@ -285,9 +178,7 @@ const seed = db.transaction(() => {
     });
   }
 
-  faqs.forEach((f, i) =>
-    insertFaq.run(f.question, f.answer, f.category, (i + 1) * 10),
-  );
+  sembrarPreguntas(db);
 
   const uid = (email: string) =>
     (db.prepare("SELECT id FROM users WHERE email = ?").get(email) as {
@@ -802,14 +693,8 @@ const seed = db.transaction(() => {
     });
   }
 
-  /* respuestas predefinidas de la mesa de ayuda */
-  const insertPredefinida = db.prepare(
-    "INSERT INTO respuestas_predefinidas (titulo, cuerpo, creada_por, usos) VALUES (?, ?, ?, ?)",
-  );
-  // Las mismas que trae la demostración (src/lib/mesa/predefinidas-iniciales.ts).
-  for (const { titulo, cuerpo, usos } of PREDEFINIDAS_INICIALES) {
-    insertPredefinida.run(titulo, cuerpo, ana, usos);
-  }
+  /* respuestas predefinidas de la mesa de ayuda, con sus usos de muestra */
+  sembrarPredefinidas(db, { creadaPor: ana, conUsos: true });
 
   /* avisos de la campana para el personal: lo que llegó hace poco */
   const insertAviso = db.prepare(
@@ -826,28 +711,7 @@ const seed = db.transaction(() => {
   }
 
   /* ajustes de la plataforma */
-  const settings: Record<string, string> = {
-    company_name: "Distrisel",
-    company_legal: "Distrisel S.A. — Comercializadora de Combustible del Ecuador",
-    tagline: "Combustible para el sector industrial y naviero nacional del Ecuador",
-    address: "General Robles 415 y Francisco Segura",
-    city: "Guayaquil, Ecuador",
-    phone_pbx: "(04) 244 0380 / (04) 234 3168",
-    phone_mobile: "099 795 9852",
-    fax: "(04) 244 0380 ext. 114",
-    email: "ferhing@iclaro.com.ec",
-    hours: "Lunes a viernes, 08:00 – 17:00",
-    map_lat: "-2.222318",
-    map_lng: "-79.887509",
-    chatbot_enabled: "1",
-    chatbot_name: "Selva",
-    chatbot_greeting:
-      "¡Hola! Soy Selva, la asistente virtual de Distrisel. Puedo explicarle nuestros productos, ayudarle a elegir el combustible adecuado o guiarle en el proceso para ser cliente. ¿En qué le ayudo?",
-    registration_open: "1",
-    maintenance_mode: "0",
-    support_sla_hours: "24",
-  };
-  for (const [k, v] of Object.entries(settings)) setSetting(k, v);
+  sembrarAjustes(db);
 
   audit({ actorName: "sistema", action: "seed", entity: "platform", detail: "Carga inicial de datos" });
 });
@@ -1146,32 +1010,11 @@ function seedVentas(): void {
 }
 
 seedVentas();
-seedFotosEquipos();
-
-/**
- * Las fotografías de los equipos que vienen con el repositorio.
- *
- * Se cargan en la base porque es de ahí de donde las sirve la plataforma, y así
- * `npm run db:reset` devuelve las originales después de que alguien las haya
- * cambiado desde administración.
- */
-function seedFotosEquipos() {
-  const carpeta = path.resolve(process.cwd(), "seed", "equipos");
-  if (!existsSync(carpeta)) return;
-
-  const guardar = db.prepare(
-    `INSERT INTO equipment_photos (key, mime, bytes, updated_by)
-     VALUES (?, 'image/jpeg', ?, 'semilla')
-     ON CONFLICT(key) DO NOTHING`,
-  );
-  let n = 0;
-  for (const archivo of readdirSync(carpeta)) {
-    if (!archivo.endsWith(".jpg")) continue;
-    const clave = path.parse(archivo).name;
-    if (guardar.run(clave, readFileSync(path.join(carpeta, archivo))).changes) n++;
-  }
-  if (n) console.log(`  fotografías de equipos: ${n}`);
+{
+  const fotos = sembrarFotos(db);
+  if (fotos) console.log(`  fotografías de equipos: ${fotos}`);
 }
+
 
 const count = (t: string) =>
   (db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n;

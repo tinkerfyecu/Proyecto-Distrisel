@@ -15,7 +15,7 @@ export type Canal = "portal" | "contacto" | "asistente" | "whatsapp" | "correo" 
 export const CANALES: Record<Canal, { nombre: string; descripcion: string }> = {
   portal: { nombre: "Portal", descripcion: "abierto por el cliente desde su cuenta" },
   contacto: { nombre: "Web", descripcion: "mensaje del formulario de contacto" },
-  asistente: { nombre: "Asistente", descripcion: "derivado por el asistente virtual" },
+  asistente: { nombre: "Chatbot", descripcion: "derivado por el chatbot" },
   whatsapp: { nombre: "WhatsApp", descripcion: "llegó por WhatsApp" },
   correo: { nombre: "Correo", descripcion: "llegó por correo" },
   telefono: { nombre: "Teléfono", descripcion: "registrado tras una llamada" },

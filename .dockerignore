@@ -1,3 +1,4 @@
+# Lo que nunca entra en la imagen.
 node_modules
 .next
 .git
@@ -9,11 +10,34 @@ data
 .env
 .env.local
 .env*.local
+.env.produccion.example
 npm-debug.log*
-README.md
 next-env.d.ts
 *.tsbuildinfo
 
-# Artefactos locales de verificación (CA del entorno de pruebas)
-Dockerfile.verify
+# La documentación y las notas: no hacen falta para compilar ni para servir.
+*.md
+docs
+
+# Lo que es solo para desarrollar y comprobar: la demostración de un solo
+# archivo, los recorridos y la siembra de demostración (con sus cuentas), las
+# herramientas de fotos y de la tarjeta, y el empaquetado.
+demo
+paquetes
+respaldos
+fotos-origen
+scripts/prueba-*
+scripts/ayuda-sesion.mjs
+scripts/seed.ts
+scripts/reset-db.mjs
+scripts/fotos-equipos.mjs
+scripts/og-image.mjs
+scripts/paquete.mjs
+
+# La configuración del despliegue no va dentro de lo que despliega.
+Caddyfile
+docker-compose*.yml
+Dockerfile*
+
+# Archivos locales de verificación (CA del entorno de pruebas)
 ca-bundle-sandbox.crt

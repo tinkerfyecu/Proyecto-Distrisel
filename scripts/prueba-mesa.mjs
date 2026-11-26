@@ -107,8 +107,9 @@ const leer = (req) => new Promise((r) => { let d = ""; req.on("data", (c) => (d 
 const meta = createServer(async (req, res) => {
   const cuerpo = await leer(req);
   const responder = (estado, datos) => { res.writeHead(estado, { "content-type": "application/json" }); res.end(JSON.stringify(datos)); };
-  if (req.url === `/v21.0/${META.numero}/messages` && req.headers.authorization === `Bearer ${META.token}`) {
-    if (fallar.whatsapp > 0) { fallar.whatsapp--; return responder(500, { error: { message: "caído" } }); }
+  if (new RegExp(`^/v\\d+\\.\\d+/${META.numero}/messages$`).test(req.url) && req.headers.authorization === `Bearer ${META.token}`) {
+    // Un rechazo para siempre (no entregable): un 500 se reintentaría solo.
+    if (fallar.whatsapp > 0) { fallar.whatsapp--; return responder(400, { error: { code: 131026, message: "Message undeliverable" } }); }
     recibido.whatsapp.push(JSON.parse(cuerpo));
     return responder(200, { messages: [{ id: `wamid.salida-${recibido.whatsapp.length}` }] });
   }
@@ -157,8 +158,9 @@ if (sembrar.status !== 0) console.log(sembrar.stderr);
 
 const ENTORNO = {
   RENDER_EXTERNAL_URL: BASE,
-  WHATSAPP_PROVEEDOR: "meta", META_WHATSAPP_TOKEN: META.token, META_WHATSAPP_PHONE_NUMBER_ID: META.numero,
-  META_API_URL: "http://127.0.0.1:3995", META_WHATSAPP_APP_SECRET: META.secreto, META_WHATSAPP_VERIFY_TOKEN: META.palabra,
+  // Los nombres de la configuración central, en producción: escribe a cualquier caso.
+  WHATSAPP_ENABLED: "true", WHATSAPP_MODE: "production", WHATSAPP_ACCESS_TOKEN: META.token, WHATSAPP_PHONE_NUMBER_ID: META.numero,
+  META_API_URL: "http://127.0.0.1:3995", META_APP_SECRET: META.secreto, WHATSAPP_VERIFY_TOKEN: META.palabra,
   ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: "http://127.0.0.1:3994",
 };
 let servidor = null;
@@ -315,6 +317,24 @@ await ana.locator('[data-campana-panel] [data-aviso-reciente][data-leido="no"] a
 await hasta(() => sinLeerAna() === antesLeer - 1);
 ok(sinLeerAna() === antesLeer - 1 && /\/portal\/tickets\/\d+/.test(ana.url()), "pulsar un aviso lo marca leído y lleva a su ticket");
 
+// En el teléfono, la campana y su panel caben en la pantalla.
+await ana.setViewportSize({ width: 390, height: 780 });
+await ana.goto(BASE + "/portal", { waitUntil: "networkidle" });
+const campanaMovil = ana.locator("[data-campana]:visible");
+const cajaCampana = await campanaMovil.boundingBox();
+await campanaMovil.click();
+await ana.waitForSelector("[data-campana-panel]");
+await ana.waitForTimeout(400); // la animación de entrada
+const cajaPanel = await ana.locator("[data-campana-panel]").boundingBox();
+ok(cajaCampana && cajaCampana.width >= 30 && cajaPanel && cajaPanel.x >= 0 && cajaPanel.x + cajaPanel.width <= 390,
+   `en el teléfono la campana se ve entera y su panel queda dentro de la pantalla (${cajaPanel ? `${Math.round(cajaPanel.x)} a ${Math.round(cajaPanel.x + cajaPanel.width)}` : "—"} de 390 px)`);
+await ana.keyboard.press("Escape");
+await ana.setViewportSize({ width: 1280, height: 900 });
+await ana.goto(BASE + "/portal/tickets", { waitUntil: "networkidle" });
+ok(await ana.locator("[data-filtro-canal] a", { hasText: "Chatbot" }).count() === 1
+   && await ana.locator("[data-filtro-canal] a", { hasText: "Asistente" }).count() === 0,
+   "el canal del chatbot se llama «Chatbot» en el filtro de la lista");
+
 /* ============================================================ F. responder */
 console.log("\nF. Responder, por el canal que toca");
 
@@ -322,6 +342,14 @@ await ana.goto(`${BASE}/portal/tickets/${lucia.id}`, { waitUntil: "networkidle" 
 const pestanas = (await ana.locator("[data-pestana]").allInnerTexts()).map((t) => t.trim());
 ok(JSON.stringify(pestanas) === JSON.stringify(["Respuesta al cliente", "WhatsApp", "Nota interna"]),
    "el redactor tiene tres pestañas: Respuesta al cliente, WhatsApp y Nota interna");
+{
+  // El logotipo, solo en su pestaña y de un tamaño que se vea junto al texto.
+  const caja = await ana.locator('[data-pestana="whatsapp"] svg').boundingBox().catch(() => null);
+  ok(await ana.locator('[data-pestana="whatsapp"] svg').count() === 1
+     && await ana.locator('[data-pestana]:not([data-pestana="whatsapp"]) svg').count() === 0
+     && caja && caja.width >= 12 && caja.height >= 12,
+     "la pestaña WhatsApp lleva el logotipo de WhatsApp junto al nombre, y las otras no");
+}
 ok(!/no la ve|no la verá/.test(await ana.locator("body").innerText()), "y la nota interna se llama así, sin «el cliente no la ve»");
 ok(await ana.locator('[data-pestana="whatsapp"]').getAttribute("aria-selected") === "true"
    && /Se envía desde el WhatsApp de Distrisel/.test(await ana.locator("[data-destino]").innerText()),

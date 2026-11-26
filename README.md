@@ -12,21 +12,20 @@ provienen del sitio original; el resto de la plataforma es nueva.
 
 ## Levantar la demostración
 
-### Opción A — con Docker (recomendada, no hace falta instalar nada más)
+### Opción A — con Docker, para probar en local
 
 ```bash
 docker compose up --build
 ```
 
 Abra **http://localhost:3000**. El contenedor genera su clave de sesión y deja
-la base lista la primera vez que arranca: el catálogo y los ajustes de Distrisel,
-y **una sola cuenta, la de arranque: usuario `admin`, contraseña `admin`**, que obliga a
-cambiar la contraseña y activar la verificación en dos pasos al entrar (ver «Publicar:
-el orden de las cosas»). Si prefiere no pasar por ella, arranque con el correo y el
-nombre de su administrador y busque en el registro la contraseña provisional:
+la base lista la primera vez que arranca: el catálogo y los ajustes de Distrisel, y
+**ninguna cuenta**. El primer administrador se crea desde la consola, con una contraseña
+provisional que se enseña una sola vez y obliga a elegir una propia y a activar la
+verificación en dos pasos en la primera entrada:
 
 ```bash
-ADMIN_EMAIL=gerencia@distrisel.com.ec ADMIN_NAME="Nombre Apellido" docker compose up
+docker compose exec distrisel node scripts/usuarios.mjs crear gerencia@distrisel.com "Nombre Apellido" admin
 ```
 
 Los datos sobreviven a los reinicios porque viven en un volumen;
@@ -51,9 +50,8 @@ npm run dev          # http://localhost:3000
 
 `npm run setup` crea un `.env.local` con una `SESSION_SECRET` aleatoria (no se
 versiona: cada instalación tiene la suya) y carga la base SQLite con el contenido
-de Distrisel y **solo la cuenta de arranque `admin` / `admin`**. La segunda orden crea
-su propio administrador e imprime su contraseña provisional; también puede entrar con la
-de arranque y crearlo desde el panel.
+de Distrisel y **ninguna cuenta**. La segunda orden crea el primer administrador e
+imprime su contraseña provisional.
 
 Para enseñar la plataforma con clientes, pedidos y tickets de muestra:
 
@@ -68,26 +66,20 @@ publicado por descuido.
 
 Para producción: `npm run build && npm start`.
 
-### Opción C — publicarla en internet
+### Opción C — publicarla: AWS Lightsail
 
-El repositorio incluye `render.yaml`. En [Render](https://render.com):
-**New → Blueprint**, conecte el repositorio y pulse **Apply**. En unos minutos
-tendrá una dirección pública funcionando con el catálogo cargado y la cuenta de arranque
-`admin` / `admin` —entre con ella en cuanto termine el despliegue—.
-Render pide por pantalla `ADMIN_EMAIL` y `ADMIN_NAME`: con ellos el contenedor crea el
-primer administrador y escribe su contraseña provisional en el registro del despliegue
-(**Logs**). El plan gratuito recrea la base en cada despliegue —vacía, y con otra
-provisional—; para conservar los datos hace falta un disco persistente (ver las notas
-dentro de `render.yaml`).
+La producción va en un servidor propio con Docker: **AWS Lightsail, Ubuntu 24.04, 2 GB**,
+con el dominio **https://www.distrisel.com**. Está todo en `docker-compose.produccion.yml`
+—la plataforma, Caddy delante con HTTPS automático y la copia de seguridad diaria— y se
+explica paso a paso en «Producción en AWS Lightsail», al final de este documento.
 
-También funciona en cualquier host que acepte un `Dockerfile` — Railway,
-Fly.io, un VPS. **No funciona en GitHub Pages ni en hosts solo-estáticos**: la
-plataforma necesita un servidor Node para las sesiones, la base de datos y el
-asistente.
+**No funciona en GitHub Pages ni en alojamientos solo estáticos**: la plataforma necesita
+un servidor Node para las sesiones, la base de datos y el asistente.
 
 ### Opción D — la demostración de una sola página
 
-`demo/` contiene una versión de la plataforma comprimida en **un archivo HTML**
+`demo/` —en el repositorio de desarrollo; no viaja en el paquete de producción— contiene
+una versión de la plataforma comprimida en **un archivo HTML**
 que funciona sin servidor, sin base de datos y sin instalar nada: se abre en el
 navegador y ya. Cubre el sitio público, el asistente virtual, el panel de
 clientes, la mesa de ayuda, el registro de ventas, las dos analíticas y la administración.
@@ -95,11 +87,26 @@ clientes, la mesa de ayuda, el registro de ventas, las dos analíticas y la admi
 ```bash
 node demo/build.mjs           # versión pública (compartible con enlace abierto)
 node demo/build.mjs --con-ia  # versión con el asistente de IA
-node demo/prueba.mjs          # 240 comprobaciones en Chromium (requiere playwright)
+node demo/build.mjs --limpia  # sin datos de muestra: distrisel-demo-limpia.html
+node demo/prueba.mjs          # 246 comprobaciones en Chromium (requiere playwright)
+node demo/prueba-limpia.mjs   # 15 comprobaciones de la versión limpia
 ```
 
-**Las dos variantes existen porque no se pueden tener ambas cosas.** Una página
-publicada como artefacto que pide la capacidad de IA no admite enlace público:
+**La versión limpia es la que se publica para probar.** Trae lo mismo que una base de
+lanzamiento de la plataforma: el catálogo, las preguntas frecuentes, los ajustes, las
+respuestas predefinidas —sin las veces que «se usaron», que eran inventadas— y la entrada
+de administración. Ni clientes, pedidos, tickets, avisos o bitácora de muestra, ni el
+histórico de visitas: la analítica empieza en cero y solo cuenta lo que se mide en ese
+navegador, y la primera solicitud o el primer ticket llevan el número 1. Quien abrió antes
+la versión con muestras en la misma dirección empieza de cero al abrir la limpia, porque
+su navegador guardó los datos de muestra y se mezclarían; «Reiniciar la demostración»
+vuelve a la limpia. Se combina con `--con-ia`. Su recorrido comprueba todo eso, que se entra
+y se trabaja desde cero, y que ninguna de las diecisiete pantallas internas, vacías,
+enseña NaN, «undefined» ni un error; contra la versión con muestras falla, que es lo que
+demuestra que mira.
+
+**Las dos variantes existen porque no se pueden tener ambas cosas.** Donde se aloja la
+demostración, una página que pide la capacidad de IA no admite enlace público:
 solo se comparte con personas concretas. La versión pública renuncia a la IA y a
 cambio se puede mandar a cualquiera.
 
@@ -129,8 +136,8 @@ la contraseña, y sigue funcionando después de «Reiniciar la demostración». 
 plataforma real no existe ni puede existir: el mínimo son ocho caracteres, el personal
 entra con segundo factor, y `admin`/`admin` es lo primero que prueba cualquier ataque.
 
-Las demás cuentas de muestra siguen dentro, con sus solicitudes y tickets, pero sin
-contraseña, así que nadie entra en ellas.
+En la versión con muestras, las demás cuentas siguen dentro, con sus solicitudes y
+tickets, pero sin contraseña, así que nadie entra en ellas. La limpia no las trae.
 
 Antes el archivo traía las contraseñas escritas y un panel que las rellenaba en el
 formulario; como la página es pública, eso era publicar las contraseñas de la plataforma
@@ -143,10 +150,18 @@ a hash al volver.
 
 ### Opción E — el paquete descargable
 
-`node scripts/paquete.mjs` deja en `paquetes/` un ZIP con todo lo necesario para
-levantar la plataforma: el código, la semilla, las fotografías de los equipos, el
-`Dockerfile` y la demostración ya compilada. No lleva `node_modules`, ni la base
-de datos, ni nada que se genere. Descomprimir y seguir la opción A o la B.
+`node scripts/paquete.mjs` deja en `paquetes/` el paquete de producción: un ZIP con todo
+lo necesario para compilar, desplegar, probar y mantener la plataforma —el código, el
+contenido de partida, las fotografías de los equipos, el `Dockerfile`, el `Caddyfile`, los
+`docker-compose`, los recorridos y este README—. No lleva nada que se genere
+(`node_modules`, `.next`, bases, copias, `.env`) ni lo que no es del sitio: la
+demostración de un solo archivo, las notas de trabajo y la documentación privada para
+quien desarrolla, que se entrega aparte (`.gitattributes` las marca con
+`export-ignore`). Descomprimir y seguir la opción A, la B o «Producción en AWS Lightsail».
+
+La imagen del contenedor tampoco lleva la documentación ni la caché de la compilación
+(`.next/cache`): solo acelera la compilación siguiente, y copiada a la imagen la hacía
+más pesada sin servir para nada.
 
 ---
 
@@ -225,8 +240,8 @@ facturación de la empresa.
 **Administradores** (`/admin`) ven el estado general de la plataforma y gestionan
 usuarios (estado, rol, alta de cuentas internas), las empresas a las que pertenecen los
 clientes, productos, preguntas frecuentes,
-conversaciones del asistente, ajustes de la empresa y una
-bitácora de auditoría. Tienen además acceso completo al portal interno y a **las dos
+conversaciones del asistente, ajustes de la empresa, el **estado del sistema** con sus
+avisos de caídas, y una bitácora de auditoría. Tienen además acceso completo al portal interno y a **las dos
 analíticas** —la audiencia del sitio y el negocio—, que son exclusivas de este rol.
 
 ---
@@ -244,7 +259,7 @@ usuario es opcional: cada persona lo elige —o lo quita— en su pantalla de Se
   elegir como usuario algo que parezca el correo de otra persona.
 - Es único sin distinguir mayúsculas («Maria.Vera» y «maria.vera» son el mismo), y lo
   garantiza un índice de la base, no solo el código.
-- No se pueden elegir `admin` —es el de la cuenta de arranque— ni nombres que suenan a la
+- No se pueden elegir `admin` ni nombres que suenan a la
   empresa o a soporte (`distrisel`, `soporte`, `ventas`…), que servirían para engañar a un
   cliente.
 
@@ -980,6 +995,17 @@ pendiente o con el error que dio, a la vista en Integraciones, donde «Enviar lo
 ahora» lo reintenta. Tras cinco fallos seguidos un envío deja de reintentarse solo, para
 no insistir con algo que tiene un dato mal.
 
+**Los reintentos solos esperan cada vez más**: 5, 10, 20 y 40 minutos tras cada fallo
+(`siguiente_intento`). Antes se reintentaba en cada pasada, y con la pasada de cada
+minuto del estado del sistema los cinco intentos se habrían gastado en cinco minutos
+contra un sistema caído, sin darle tiempo a levantarse. «Enviar lo pendiente ahora» no
+espera: reintenta ya. Y **cuando Listo Soft vuelve** tras una caída —un envío sale bien
+después de tres o más fallos seguidos—, lo que se rindió durante la caída recibe un
+intento más en esa misma pasada, sin que nadie pulse nada. Uno solo: si vuelve a fallar
+con el sistema en pie, el problema es del dato y se queda para revisarlo a mano. Reintentar
+no duplica: antes de volver a emitir una factura con un intento previo se pregunta a Listo
+Soft si ya existe (ver abajo).
+
 **Una solicitud se factura una sola vez.** Lo garantiza un índice único en la base, no el
 código: aunque dos personas la despachen a la vez, o se marque entregada después de
 despachada, o se reintente, la factura se anota una vez y, una vez enviada, no se vuelve a
@@ -1050,11 +1076,211 @@ tratamiento**. Por eso la política de datos, en cuanto se conecta, nombra a Lis
 para qué los trata —sin conectar, no lo nombra—, y hace falta **un contrato de encargo**
 con Listo Soft (art. 34 de la LOPDP), como con el alojamiento.
 
+## WhatsApp: la API de Meta
+
+Todo lo de WhatsApp lee una sola configuración (`src/lib/whatsapp/config.ts`), que viene
+del entorno del servidor y nunca llega al navegador:
+
+| Variable | Para qué |
+| --- | --- |
+| `WHATSAPP_ENABLED` | El interruptor. Sin `true`, WhatsApp no existe: ni webhook, ni envíos, ni avisos por WhatsApp. Por omisión, `false`. |
+| `WHATSAPP_ACCESS_TOKEN` | El token: el temporal del número de prueba (dura 24 horas) o, en producción, el de un usuario del sistema. |
+| `WHATSAPP_PHONE_NUMBER_ID` | El identificador del número en Meta (no el número de teléfono). |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` | La cuenta de WhatsApp Business: para ver las plantillas y su estado. |
+| `WHATSAPP_VERIFY_TOKEN` | La palabra que Meta repite al dar de alta el webhook (se compara en tiempo constante). |
+| `META_APP_SECRET` | El secreto de la aplicación: comprueba la firma de cada aviso de entrada. |
+| `WHATSAPP_GRAPH_VERSION` | Versión de la Graph API, `v27.0`. |
+| `WHATSAPP_MODE` | `test` (por omisión) o `production`. |
+| `WHATSAPP_TEST_RECIPIENTS` | En modo de prueba, los únicos números a los que se escribe, separados por comas. |
+| `WHATSAPP_TEMPLATE_CODE`, `WHATSAPP_TEMPLATE_ALERT`, `WHATSAPP_TEMPLATE_LANGUAGE` | Las plantillas aprobadas de los códigos (autenticación) y de los avisos de caídas (utilidad), y su idioma. |
+| `WHATSAPP_TIMEOUT_MS` | Cuánto se espera a Meta (15 000 ms) antes de dar un envío por «sin confirmar». |
+| `WHATSAPP_RETENTION_DAYS` | Días que se guardan las conversaciones resueltas de quien no tiene cuenta (365). |
+
+Los nombres de antes (`WHATSAPP_PROVEEDOR=meta`, `META_WHATSAPP_TOKEN`,
+`META_WHATSAPP_PHONE_NUMBER_ID`, `META_WHATSAPP_PLANTILLA`, `META_WHATSAPP_APP_SECRET`,
+`META_WHATSAPP_VERIFY_TOKEN`…) siguen valiendo cuando falta el nuevo, para no romper una
+instalación hecha; `WHATSAPP_ENABLED=false` apaga aunque estén. `WHATSAPP_PROVEEDOR=twilio`
+elige Twilio en lugar de Meta.
+
+### Primero, el número de prueba
+
+Meta da a cada aplicación un número de prueba (panel de la aplicación → WhatsApp →
+Configuración de la API) con un token que dura 24 horas y hasta cinco números de destino
+dados de alta allí. Con eso y `WHATSAPP_MODE=test`:
+
+1. Ponga `WHATSAPP_ENABLED=true`, el token, el identificador del número, la cuenta y los
+   números de destino también en `WHATSAPP_TEST_RECIPIENTS`. Reinicie.
+2. `node scripts/whatsapp.mjs estado` (en Docker, con `docker compose … exec distrisel`)
+   dice la configuración —sin secretos— y lo que Meta contesta del número.
+   `node scripts/whatsapp.mjs hola +5939…` manda la plantilla `hello_world`, que trae toda
+   cuenta nueva: si llega, el token y el número sirven.
+3. En el panel de Meta, el webhook: `https://<su dominio>/api/whatsapp`, la palabra de
+   `WHATSAPP_VERIFY_TOKEN`, y la suscripción a `messages` (trae los mensajes y los estados).
+   El secreto de la aplicación va en `META_APP_SECRET`. Desde un número de prueba, escriba al
+   de Distrisel: el caso aparece en la bandeja.
+4. En **Estado del sistema**, «Probar la conexión con Meta» enseña el número, su calidad y
+   las plantillas con su categoría y estado.
+
+En modo de prueba la plataforma recibe a cualquiera pero **solo escribe** a los números de
+la lista, también los códigos y los avisos de caídas; el redactor y la bandeja lo dicen.
+
+### Producción, solo después de confirmar las políticas
+
+`WHATSAPP_MODE=production` escribe a cualquier cliente —siempre dentro de su ventana, sin
+precios y respetando las bajas—. Ponerlo es afirmar que se cumple lo de abajo; hasta
+entonces, modo de prueba.
+
+**Lo que permite Meta.** La Política de WhatsApp Business no deja comprar, vender ni
+promocionar por WhatsApp «bienes y materiales peligrosos», y lo que entra ahí lo decide
+WhatsApp a su criterio; quien vende por catálogos u otras funciones de comercio bienes
+prohibidos por la Política de Comercio de Meta puede perder el acceso a WhatsApp Business.
+El combustible es un líquido inflamable: lo prudente es darlo por incluido. Por eso la
+plataforma usa WhatsApp **solo para atender** —responder a quien escribe, el estado de un
+caso, los códigos de acceso que la persona pide y los avisos internos de caídas— y nunca
+para vender: ni catálogo, ni plantillas de marketing, ni precios (se frenan en el
+redactor), ni mensajes que la empresa empiece para ofrecer algo. Antes de pasar a
+producción hay que confirmarlo con Meta —o con un proveedor oficial— para el caso concreto
+de Distrisel, verificar el negocio en el Business Manager y aprobar el nombre visible. La
+lista completa está en la documentación privada.
+
+**Consentimiento.** Quien escribe primero acepta la conversación; a la empresa solo le deja
+responder dentro de las 24 horas, y la plataforma lo respeta. Para lo que empieza la empresa
+—los códigos, que pide la propia persona, y los avisos de caídas al equipo— hace falta su
+consentimiento: los destinatarios de los avisos solo reciben WhatsApp si administración anotó
+que aceptaron, y quien escribe BAJA deja de recibir cualquier cosa por WhatsApp.
+
+**Lo que se guarda.** El texto de cada mensaje, su estado y su identificador de Meta: lo
+necesario para atender y nada más (ni los archivos, ni los avisos crudos de Meta). Las
+conversaciones de quien no tiene cuenta, una vez resueltas, se borran a los
+`WHATSAPP_RETENTION_DAYS` días, y los números que se quedan sin conversaciones con ellas; de
+quien pidió la baja se guardan el número y la fecha, para no volver a escribirle. La
+política de datos publicada lo dice.
+
+## Estado del sistema y avisos de caídas
+
+**Administración → Estado del sistema** (`/admin/estado`) dice cómo está cada pieza de la
+plataforma y de lo que usa, se refresca sola cada medio minuto mientras la pestaña está a
+la vista, y avisa a quien se designe cuando algo cae y cuando vuelve.
+
+| Grupo | Servicio | Qué se mira |
+| --- | --- | --- |
+| Plataforma | Plataforma web | si contesta, desde fuera: lo comprueba el vigía cada minuto |
+| | Base de datos | que responde, `quick_check` (cada cuarto de hora), tamaño, WAL y disco libre |
+| | Servidor | memoria disponible, carga, tiempo en marcha, versión de Node (informativo: no avisa) |
+| | Copias de seguridad | la última copia diaria: más de 26 h, degradado; más de 50 h, no disponible |
+| Avisos | Correo, SMS | cómo fueron sus últimos envíos de verdad y lo que espera en su bandeja |
+| | WhatsApp | el modo (apagado, prueba, producción), la versión de la Graph API, sus últimos envíos, lo que espera, lo **sin confirmar** (que lo deja degradado), lo no entregado en el día, los contactos y las bajas, las plantillas, y la última prueba de conexión con Meta |
+| | WhatsApp entrante | si está la clave que firma lo que llega, el último aviso firmado de Meta y el último mensaje de un cliente (informativo) |
+| Integraciones | Listo Soft | sus envíos, lo pendiente, lo que se rindió y la última sincronización buena |
+| | Asistente con IA | sus llamadas a la API |
+
+**Cuatro estados, y no es lo mismo apagado que roto.** *Operativo*; *degradado* (un fallo,
+algo esperando más de media hora, poco disco, la copia de ayer que no se hizo); *no
+disponible* (tres fallos seguidos, la base que no responde, el disco lleno); y
+*desactivado*, que es **a propósito**: el servicio no está configurado o se apagó en los
+ajustes, como Listo Soft mientras no se conecte o el SMS sin Twilio. Lo desactivado no abre
+incidentes ni avisa, y la pantalla dice qué falta para encenderlo.
+
+**No llama a nadie para comprobarlo.** Cada llamada de verdad a un proveedor —un correo,
+un WhatsApp, una factura a Listo Soft, una respuesta del asistente— anota si salió bien
+(`servicios_estado`), y el estado sale de ahí, de las bandejas y de la configuración. Una
+llamada «de prueba» a cada proveedor cada minuto costaría dinero y cuota, y no diría más
+que el último envío real. Lo que es gratis —la base, el disco, la memoria, las copias— sí
+se mide en cada pasada.
+
+**La pasada** guarda el estado de cada servicio, abre y cierra incidentes, avisa, reintenta
+lo pendiente de las bandejas y poda el historial. Corre como mucho una vez por minuto, y la
+lanza la comprobación de salud (`/api/salud`), que Docker pide cada medio minuto: así se
+vigila y se reintenta aunque nadie visite el sitio. También la lanza la propia pantalla.
+`/api/salud` la ve cualquiera y por eso solo contesta `{"ok":true}`: ni versión, ni
+servicios, ni nada que ayude a un atacante.
+
+**El vigía** (`scripts/vigia.mjs`, servicio `vigia` del docker-compose) comprueba la
+plataforma desde fuera, en su propio contenedor con la misma imagen. Es la única forma de
+enterarse de que la plataforma cayó: si la que cae es ella, no puede avisar de nada. Tras
+tres fallos seguidos (`VIGIA_FALLOS`, con `VIGIA_SEGUNDOS` entre uno y otro) abre el
+incidente y manda los avisos él mismo; un fallo suelto —un reinicio al actualizar— no
+avisa. Lleva los incidentes y la cola de avisos con el mismo código y las mismas reglas que
+la plataforma (`src/lib/estado/`), y abre la base en cada vuelta en vez de tenerla abierta:
+así una base restaurada no le pasa inadvertida. `node scripts/vigia.mjs una` hace una sola
+comprobación y sale con 0 si contesta. Sin vigía —en local— la plataforma sale
+«desactivada»; si el vigía estaba en marcha y deja de comprobar, sale **degradada**, porque
+entonces una caída no la avisaría nadie.
+
+### Los avisos
+
+Cuando un servicio empeora se abre un **incidente** (el historial está en la misma
+pantalla, con el peor estado al que llegó y cuándo empezó y terminó) y se avisa:
+
+- a cada **administrador**, en la campana, siempre;
+- a los **destinatarios** que se añadan en la pantalla —administradores, el equipo técnico,
+  quien sea, con o sin cuenta—, por **correo** (el mismo proveedor de los avisos) y por
+  **WhatsApp** (la API oficial de WhatsApp Business, de Meta o a través de Twilio).
+
+Cada destinatario elige por qué canal y qué quiere: las **caídas** (sí por omisión), los
+**degradados** (no por omisión: son lo que más ruido haría) y las **recuperaciones**. Se
+puede desactivar sin borrarlo. Añadir, cambiar o quitar un destinatario y cambiar la espera
+piden haber confirmado la identidad hace poco y quedan en la bitácora: quien desvía los
+avisos puede hacer que una caída pase sin que nadie se entere. «Enviar un aviso de prueba»
+manda uno a todos por cada canal configurado (uno por minuto como mucho).
+
+**Contra los duplicados y el ruido:**
+
+- cada aviso tiene una clave única —tipo, incidente, canal, destinatario— en
+  `alertas_envios`, y se mete con `INSERT OR IGNORE`: repetir la pasada no lo repite, y la
+  plataforma y el vigía no mandan el mismo dos veces (además, cada aviso se *toma* antes de
+  enviarse);
+- un servicio que cae, vuelve y cae otra vez **dentro de la espera** (30 minutos por
+  omisión, ajustable de 5 a 1440) abre otro incidente pero no avisa otra vez; pasar de
+  degradado a caído sí avisa, porque es peor;
+- la recuperación solo se avisa de un incidente que se avisó, y solo a quien supo de él;
+- un aviso de que falla el correo no se manda por correo, ni el de WhatsApp por WhatsApp;
+- **si un WhatsApp no sale, el mismo aviso va por correo** a esa persona —aunque solo
+  hubiera pedido WhatsApp— y el WhatsApp no se reintenta: el aviso ya llegó; uno incierto
+  tampoco se reintenta;
+- por WhatsApp, solo a quien dio su consentimiento (se marca al añadirlo);
+- nadie recibe más de **doce avisos por hora**, pase lo que pase;
+- un aviso que no sale se reintenta 1, 2, 4 y 8 minutos después, cinco veces como mucho.
+
+**WhatsApp exige una plantilla aprobada** para escribir primero. Es otra que la de los
+códigos (que es de «autenticación» y solo admite un código): una de categoría «utilidad»
+con tres variables —`{{1}}` el servicio, `{{2}}` el estado, `{{3}}` el detalle—, por
+ejemplo «Distrisel: {{1}} está {{2}}. {{3}}». Su nombre va en `META_WHATSAPP_PLANTILLA_ALERTA`
+(Meta) o su Content SID en `TWILIO_WHATSAPP_ALERTA_CONTENT_SID` (Twilio). Sin ella, los
+avisos van por correo y a la campana; sin correo tampoco, solo a la campana. La pantalla
+dice qué falta de cada canal, sin enseñar ninguna clave.
+
+**Los destinatarios son datos personales** del equipo (nombre, correo, móvil): se guardan
+solo para avisar, los ve solo administración, y quitar a alguien borra también sus avisos
+guardados.
+
+**Lo que ocupa.** Una fila por servicio, una por incidente y una por aviso enviado. Los
+avisos de más de 90 días y los incidentes cerrados de más de 180 se borran solos una vez
+al día: en un disco de 60 GB, el historial no llega a notarse.
+
+### Cuando una API falla
+
+- **Listo Soft**: los envíos esperan en la bandeja y se reintentan cada vez más espaciados;
+  al volver, lo que se rindió recibe otro intento (ver «La bandeja de salida»). Los clientes
+  que llegan de Listo Soft se guardan en la plataforma (`clientes_externos`) y se siguen
+  viendo aunque Listo Soft esté caído; «Estado del sistema» dice cuándo se sincronizó bien
+  por última vez y lo marca como **desactualizado** si hay algo esperando y esa última
+  sincronización tiene más de seis horas.
+- **El asistente con IA**: si la API no contesta, responde con la base de conocimiento
+  guardada (las preguntas frecuentes), igual que sin clave, en vez de un «no disponible».
+  Si ya había empezado a responder, lo dice y ofrece la página de contacto.
+- **Correo, SMS y WhatsApp**: los mensajes esperan en su bandeja y se reintentan, ocho
+  veces como mucho; los códigos que vencen no se reintentan después de vencer.
+
+Lo que la plataforma guarda de cada API es lo que ya necesitaba —las fichas, los clientes
+recibidos, lo enviado—; no se cachean respuestas del asistente ni nada que pudiera quedar
+viejo sin que se note.
+
 ## La mesa de ayuda
 
 Todo lo que un cliente escribe acaba en **una sola cola de tickets**, llegue por donde
-llegue: su cuenta del portal, el formulario de contacto de la web, el asistente virtual o
-WhatsApp. Cada ticket dice su canal (`tickets.canal`, `src/lib/mesa/canales.ts`) y la
+llegue: su cuenta del portal, el formulario de contacto de la web, el chatbot (el asistente
+virtual; en la mesa, su canal se llama «Chatbot») o WhatsApp. Cada ticket dice su canal (`tickets.canal`, `src/lib/mesa/canales.ts`) y la
 lista se filtra por él.
 
 ### «Mensajes web» ya no existe
@@ -1083,7 +1309,9 @@ verde— y debajo el redactor, con una pestaña por destino:
   campana y un correo que no repite el texto —como con las cotizaciones: puede llevar un
   precio—. Si no tiene cuenta (escribió por la web o por el asistente), el correo lleva la
   respuesta, porque no tiene dónde leerla. El redactor dice cuál de las dos cosas pasará.
-- **WhatsApp.** Ver más abajo.
+- **WhatsApp.** Lleva el logotipo de WhatsApp junto al nombre, en verde aunque la pestaña
+  no esté elegida: es el mismo que marca esos mensajes en el hilo, y así el canal se
+  reconoce de un vistazo. Ver más abajo.
 - **Nota interna.** Solo la ve el equipo; ya no dice «el cliente no la ve», que era
   redundante con el nombre.
 
@@ -1091,36 +1319,74 @@ verde— y debajo el redactor, con una pestaña por destino:
 clic. El redactor no usa el `action` del formulario sino `onSubmit`: React vacía un
 formulario después de cada acción, y un envío que falla —WhatsApp que no acepta el
 mensaje— no puede llevarse lo que el ejecutivo escribió. La pestaña elegida viaja en un
-campo oculto, no en el botón (ver «Detalles» en `CLAUDE.md`).
+campo oculto, no en el botón: con `useActionState`, React no siempre envía el nombre y el
+valor del botón pulsado.
 
 A la derecha, quién es el cliente (con su teléfono, su último WhatsApp y si tiene cuenta),
 los datos del caso, la gestión —estado, prioridad, responsable— y sus otros casos.
 
 ### WhatsApp, de ida y vuelta
 
-**Lo que llega.** Con un número de WhatsApp Business conectado (Meta o Twilio, las mismas
-variables que los códigos), cada mensaje de un cliente entra por `/api/whatsapp`: si ese
+WhatsApp va por **la API oficial de WhatsApp Cloud de Meta** (o por Twilio, si se elige),
+con una configuración en un solo sitio y **apagada por omisión**: sin ella, la mesa responde
+por correo y «Abrir en WhatsApp» abre el teléfono del ejecutivo, como siempre. Cómo se
+enciende, el número de prueba y lo que Meta permite a un distribuidor de combustible están
+en «WhatsApp: la API de Meta», más abajo.
+
+**Lo que llega.** Cada mensaje de un cliente entra por el webhook `/api/whatsapp`: si ese
 número tiene un caso vivo —sin cerrar y con movimiento en el último mes—, se suma a él y
 lo reabre si esperaba al cliente; si no, abre un ticket nuevo del canal WhatsApp, sin
-responsable, que avisa a todo el personal. La ruta no tiene sesión —llama el proveedor—:
-lo que demuestra que es él es **la firma** (`X-Hub-Signature-256` en Meta, con el secreto
-de la aplicación; `X-Twilio-Signature` en Twilio, con el token de la cuenta), y sin el
-secreto la ruta no existe. Cada mensaje guarda su número en el proveedor, con un índice
-único: el proveedor reintenta los avisos y uno repetido no se registra dos veces. Lo que no
-es texto —una imagen, una nota de voz— se anota por su tipo; el archivo se ve en WhatsApp.
+responsable, que avisa a todo el personal. La ruta no tiene sesión —llama Meta—: lo que
+demuestra que es Meta es **la firma** (`X-Hub-Signature-256`, HMAC de los bytes del cuerpo
+tal como llegaron con `META_APP_SECRET`), y sin WhatsApp activado o sin el secreto la ruta
+no existe. Cada mensaje guarda su identificador de Meta con un índice único: Meta reintenta
+los avisos y uno repetido no se registra dos veces. Lo que no es texto —una imagen, una nota
+de voz— se anota por su tipo; el archivo se ve en WhatsApp y no se descarga.
 
-Que alguien escriba desde el móvil de una cuenta **no lo convierte en esa cuenta**: el
-ticket lo dice como pista («este número coincide con la cuenta de…») y nada más, por lo
-mismo que el RUC no vincula.
+**Un número, un contacto.** Cada número que escribe es un contacto (`whatsapp_contactos`,
+con el teléfono único): escriba lo que escriba y cuantas veces sea, no se duplica, y sus
+conversaciones son los tickets de siempre. Que alguien escriba desde el móvil de una cuenta
+**no lo convierte en esa cuenta**: la bandeja lo propone («es el móvil de la cuenta de…») y
+lo une una persona con «Unir a su cuenta», que solo funciona si ese es el móvil de la
+cuenta. WhatsApp no crea cuentas nunca.
 
 **Lo que sale.** WhatsApp solo deja escribir texto libre dentro de las 24 horas siguientes
 al último mensaje del cliente. Dentro de esa ventana, «Enviar por WhatsApp» lo manda desde
-el número de Distrisel y espera al proveedor: si no lo acepta, se avisa, no se registra
-nada y el texto sigue en el redactor. Fuera de la ventana —o sin proveedor conectado— el
-botón es **«Abrir en WhatsApp y registrar»**: abre el WhatsApp del propio ejecutivo con el
-texto ya escrito para ese número (`wa.me`) y deja el mensaje en el hilo como enviado desde
-su teléfono. Escribir primero fuera de la ventana exige una plantilla aprobada; la de los
-códigos es de autenticación y no sirve para esto, así que no se usa.
+el número de Distrisel; fuera de ella —o sin WhatsApp activado— el botón es **«Abrir en
+WhatsApp y registrar»**: abre el WhatsApp del propio ejecutivo con el texto ya escrito
+(`wa.me`) y deja el mensaje en el hilo como enviado desde su teléfono. Escribir primero
+fuera de la ventana exige una plantilla aprobada, y la plataforma no la usa para conversar.
+
+**Cada mensaje tiene su estado de entrega**, que el equipo ve en el hilo: *pendiente*,
+*enviado* ✓, *entregado* ✓✓, *leído* ✓✓, *no entregado* (con el motivo, y un aviso en la
+campana) o *sin confirmar*. La respuesta se anota antes de enviarse —la cola vive en los
+mismos mensajes, no se pierde si el proceso cae— y viaja con una referencia propia
+(`biz_opaque_callback_data`) que Meta devuelve en cada aviso de estado. Los estados solo
+avanzan: un «entregado» que llega después de un «leído», o repetido, no cambia nada.
+
+- Si Meta lo **rechaza para siempre** en el primer intento (fuera de ventana, número que no
+  existe), no queda en el hilo y el texto sigue en el redactor.
+- Si dice **«ahora no»** (límite de envíos, avería de Meta), se queda en la cola y se
+  reintenta solo a 1, 2, 4 y 8 minutos, cinco veces como mucho, mientras siga abierta la
+  ventana.
+- Si **no se sabe** —Meta no contestó a tiempo o se cortó la conexión— queda «sin
+  confirmar» y **no se reenvía solo**, porque podría llegarle dos veces. Lo resuelve el aviso
+  de estado de Meta, que trae nuestra referencia aunque no supiéramos su identificador; si
+  no llega, el ejecutivo decide con «Reenviar».
+
+**Lo que nunca sale por WhatsApp:** las notas internas (todo envío exige que el mensaje no
+sea interno), los **precios** (un importe en el texto se frena: van en la cotización, con su
+enlace privado, o por correo; ver «Lo que permite Meta»), y nada a quien escribió **BAJA**
+o **STOP** (se anota y la bandeja lo dice; **ALTA** lo deshace).
+
+### La bandeja de WhatsApp
+
+**Portal → WhatsApp** (`/portal/whatsapp`), para empleados y administradores: una fila por
+número con su caso de ahora, el último mensaje, quién lo lleva, si la ventana de 24 horas
+sigue abierta y si su último mensaje llegó. Filtros: *Sin atender* (el cliente escribió el
+último), *Míos*, *Sin asignar*, *Ventana abierta* y *Todos*; «Tomarlo» se lo asigna a quien
+lo pulsa y «Abrir» lleva al ticket, con el historial, las notas internas, el redactor y los
+estados. El menú cuenta quién espera respuesta.
 
 ### Respuestas sugeridas
 
@@ -1177,6 +1443,10 @@ mismo. Debajo, **lo que ha pasado**: un ticket nuevo por cualquier canal, un cli
 respondió, un caso que le asignaron, un cambio en una cotización o un pedido. Un aviso sin
 responsable va a todo el personal; con responsable, a esa persona. El cliente tiene la suya
 con las respuestas de Distrisel.
+
+En el teléfono el panel ocupa el ancho de la pantalla, justo debajo de la cabecera: colgado
+de la campana —que ahí no está en el borde— se salía por la izquierda. En la demostración,
+además, «Salir» pasa al menú para que la campana quepa en la cabecera.
 
 Se actualiza sola cada medio minuto mientras la pestaña está a la vista. Pregunta a
 `/api/avisos`, que el middleware no toca: así **preguntar no renueva la sesión**, y una
@@ -1587,9 +1857,9 @@ por el peso —87 KB frente a 450— porque algunos previsualizadores se saltan 
 imágenes grandes, y WhatsApp es justo donde más se comparte.
 
 Las direcciones absolutas salen de `NEXT_PUBLIC_SITE_URL`; si no está, de
-`RENDER_EXTERNAL_URL`, que Render define en cada servicio, de modo que la
-demostración desplegada acierta su propia dirección sin configurar nada. Como
-último recurso queda el dominio de la empresa.
+`RENDER_EXTERNAL_URL` (lo define Render, donde se probó antes). Como último recurso
+queda el dominio oficial, `https://www.distrisel.com`. En el servidor de producción la
+pone `docker-compose.produccion.yml` a partir de `DOMINIO`.
 
 ---
 
@@ -1656,7 +1926,7 @@ no da acceso a nada. El código del segundo factor ya tenía el suyo.
 
 La red se lee de `X-Forwarded-For` **contando desde el final**: lo del principio lo
 escribe quien envía la petición. `PROXIES_DE_CONFIANZA` dice cuántos proxies propios hay
-delante (por defecto uno, el de Render). Expuesta a internet sin ningún proxy, el
+delante (por defecto uno: en producción, Caddy). Expuesta a internet sin ningún proxy, el
 límite por red se puede esquivar; el de cada correo no.
 
 **Política de contenido con nonce.** El middleware genera uno por petición y la política
@@ -1678,6 +1948,8 @@ pregunta frecuente acaba dentro de una etiqueta `<script>`; sin escapar, un
 de ejecución remota de código y cuatro graves; `package.json` exige ya esa versión como
 mínimo, para que una instalación sin el archivo de bloqueo no baje a una vulnerable. Un
 `overrides` lleva a PostCSS a una versión corregida. `npm audit` sale a cero.
+Después, a 15.5.29, por tres avisos moderados; uno expone cookies `HttpOnly` en las rutas
+que corren en el Edge, y el middleware, que lee la cookie de sesión, corre ahí.
 
 **Lo que se dejó como está, a propósito**: los gestores de contraseñas del navegador.
 Los campos llevan `autocomplete="current-password"` y `new-password`, y así el navegador
@@ -1745,6 +2017,42 @@ datos estructurados escapados, el guion del tema con su nonce); cada acción com
 lo que toca es de quien la llama; `npm audit` sale a cero; y no hay secretos en el
 repositorio.
 
+### Endurecido para producción
+
+Lo que se revisó y se cambió antes de publicar en `www.distrisel.com`:
+
+- **Ninguna cuenta ni contraseña por defecto.** La base de lanzamiento no trae cuentas, el
+  contenedor no las crea al arrancar ni al reiniciar, y la siembra de demostración se
+  niega en producción sin excepciones. El primer administrador sale de la consola, con una
+  provisional que hay que cambiar y el segundo factor obligatorio en esa misma entrada.
+- **Tocar el segundo factor propio pide identidad reciente**, como las acciones graves de
+  administración: activar o quitar la aplicación, añadir o quitar una llave y generar
+  códigos de respaldo nuevos. Con una sesión robada o un equipo sin bloquear no basta para
+  quitarle a alguien el segundo factor ni para colarle una llave propia.
+- **Los equipos recordados se revocan.** «No volver a pedirlo en este equipo» dejaba de
+  pedir el código durante treinta días pasara lo que pasara. Ahora deja de valer al cambiar
+  la contraseña y al quitar o reiniciar cualquier método del segundo factor (lo haga la
+  persona, administración o la consola): quien lo quita porque se lo robaron echa también
+  al equipo del ladrón.
+- **Llaves de acceso para el dominio configurado.** En producción el origen y el
+  identificador del sitio salen de `NEXT_PUBLIC_SITE_URL`, no de la cabecera `Host` de la
+  petición, y los errores de una llave rechazada no le cuentan al navegador qué falló (va
+  al registro del servidor).
+- **Contraseñas de hasta 72 bytes.** bcrypt no mira más allá: se admitían 200 caracteres y
+  una frase larga solo protegía hasta el byte 72. Ahora una contraseña nueva más larga se
+  rechaza con un aviso.
+- **Sin clave por defecto en producción.** Los módulos que derivan claves de
+  `SESSION_SECRET` (el cifrado de los secretos del segundo factor, los códigos de los
+  enlaces, los sellos de la bitácora) caían en una clave de desarrollo publicada si faltaba
+  la variable. En producción ahora se niegan, y las órdenes de consola, antes de escribir.
+- **`SESSION_IDLE_MINUTES` solo acorta.** Es para los recorridos; un valor mayor que 30 se
+  queda en 30, para que una variable de pruebas olvidada no alargue las sesiones.
+- **Next.js 15.5.29**, y `npm audit` de producción a cero.
+- **Nada interno llega al navegador**: ni archivos por su dirección, ni mapas de fuentes, ni
+  secretos, SQL o rutas del servidor en lo que se descarga, ni pilas en los errores. Lo
+  comprueba `prueba-produccion.mjs`. Ocultar el código del navegador no protege nada (y no
+  se puede): la seguridad la pone el servidor, que comprueba la sesión en cada acción.
+
 ### Segmentación: quién llega a qué
 
 Cada zona tiene su figura: `/cuenta` los clientes, `/portal` el personal, `/admin` solo
@@ -1768,8 +2076,9 @@ También compara los casi doscientos campos de texto de esas páginas y las púb
 falla nombrando el que tenga otro fondo, borde, esquinas, letra o relleno.
 
 **Lo que queda pendiente**: el registro dice «ya existe una cuenta con este correo»
-—cerrarlo del todo exige verificar el correo, y la plataforma aún no envía correos—,
-aunque la cuota por red limita a diez pruebas por hora. Sin correo tampoco hay avisos de
+—cerrarlo del todo exige verificar la dirección con un correo al registrarse, que la
+plataforma no manda—,
+aunque la cuota por red limita a diez pruebas por hora. Tampoco hay avisos de
 «alguien entró en su cuenta desde otro equipo». Y lo que es cosa de dónde se aloje: copias
 de seguridad **cifradas** de la base, actualizaciones de Node y de las dependencias, el
 certificado, y quién tiene acceso al servidor —quien tenga `SESSION_SECRET` y la base
@@ -1806,8 +2115,8 @@ política antes de publicarla:
   qué medidas. La tabla de arriba y la política tienen casi todo lo que piden.
 - **Decidir si hace falta un delegado de protección de datos** (art. 48) y, si lo hay,
   escribirlo en Ajustes: aparece solo en la política.
-- **Dónde se alojan los datos.** Render guarda la base en Estados Unidos: es una
-  transferencia internacional. La política la apoya en que es necesaria para prestar el
+- **Dónde se alojan los datos.** La base vive en el servidor de AWS Lightsail, en la
+  región que se elija al crearlo; fuera del Ecuador es una transferencia internacional. La política la apoya en que es necesaria para prestar el
   servicio (art. 60.4); para no depender de eso, aloje la plataforma en el Ecuador o en un
   país declarado adecuado, o firme con el proveedor cláusulas que den las garantías del art.
   57. Escriba el proveedor y el país en Ajustes.
@@ -1851,20 +2160,23 @@ Copie `.env.example` a `.env.local` (o deje que `npm run setup` lo genere):
 | `DATABASE_PATH` | Ruta del archivo SQLite. Por defecto `data/distrisel.db`. |
 | `NEXT_PUBLIC_SITE_URL` | Dirección pública del sitio, para las direcciones absolutas del sitemap, el `robots.txt` y la tarjeta de los enlaces. En Render se deduce sola. |
 | `delegado_datos`, `alojamiento_datos` | No son variables: se escriben en Ajustes, y la política de datos los muestra. |
-| `ADMIN_EMAIL`, `ADMIN_NAME` | Solo en el contenedor: si no hay ningún administrador activo, crea uno con contraseña provisional al arrancar. |
-| `WEBAUTHN_ORIGEN` | Opcional. La dirección del sitio para las llaves de acceso (p. ej. `https://distrisel.com.ec`). Sin ella se toma de la petición. |
+| `DOMINIO`, `DOMINIO_RAIZ` | Solo en producción (`docker-compose.produccion.yml`): el dominio con «www» —la dirección canónica; de él sale `NEXT_PUBLIC_SITE_URL`— y el dominio sin «www», que Caddy redirige al primero. |
+| `RESPALDO_HORA`, `RESPALDO_DIAS` | La copia diaria: a partir de qué hora de Guayaquil (3) y cuántas se guardan (14). `RESPALDOS_DIR` dice dónde (en el contenedor, `/respaldos`); la plataforma también la lee, en solo lectura, para avisar si la diaria deja de hacerse. |
+| `WEBAUTHN_ORIGEN` | Opcional. La dirección del sitio para las llaves de acceso. Sin ella, en producción se toma de `NEXT_PUBLIC_SITE_URL` —el dominio oficial, nunca lo que diga la petición—, y en local, de la petición. |
 | `PROXIES_DE_CONFIANZA` | Cuántos proxies propios hay delante, para leer bien la dirección de quien llama en el límite de intentos. Por defecto 1. |
 | `INTEGRACION_CLIENTES`, `INTEGRACION_FACTURACION`, `LISTOSOFT_*` | La conexión con Listo Soft; apagada por omisión. Ver «Integraciones». |
 | `CORREO_API_URL`, `CORREO_API_CLAVE`, `CORREO_REMITENTE` | El proveedor de correo de los avisos (forma de Resend). Sin ellas los correos esperan en la bandeja y los avisos van solo a la campana. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` | La cuenta de Twilio, para los códigos por SMS (y por WhatsApp, si es el proveedor elegido). Sin proveedor de mensajes, los enlaces llevan el código manual. Ver «El código, solo, por SMS o WhatsApp». |
 | `TWILIO_SMS_FROM` o `TWILIO_MESSAGING_SERVICE_SID` | De dónde salen los SMS: un número de Twilio en formato `+1…` o un servicio de mensajería (`MG…`). Con uno de los dos, hay SMS. |
-| `WHATSAPP_PROVEEDOR` | `twilio` o `meta`. Sin ella no hay WhatsApp. |
+| `WHATSAPP_ENABLED` y las demás `WHATSAPP_*`, `META_APP_SECRET` | WhatsApp por la API de Meta: ver «WhatsApp: la API de Meta». `WHATSAPP_PROVEEDOR=twilio` elige Twilio. Sin ellas no hay WhatsApp. |
 | `TWILIO_WHATSAPP_FROM`, `TWILIO_WHATSAPP_CONTENT_SID` | WhatsApp por Twilio: el número de WhatsApp (`+1…`) y la plantilla aprobada (`HX…`) con el código como variable `{{1}}`. Sin plantilla se manda texto, que WhatsApp solo admite si el cliente escribió en las últimas 24 horas. |
-| `META_WHATSAPP_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID`, `META_WHATSAPP_PLANTILLA` | WhatsApp Cloud de Meta: un token de usuario del sistema, el identificador del número y el nombre de la plantilla de autenticación aprobada. |
-| `META_WHATSAPP_IDIOMA`, `META_WHATSAPP_VERSION`, `META_WHATSAPP_BOTON` | Opcionales: idioma de la plantilla (`es`), versión de la API (`v21.0`) y `0` si la plantilla no lleva el botón de copiar el código. |
-| `META_WHATSAPP_APP_SECRET`, `META_WHATSAPP_VERIFY_TOKEN` | Para recibir los WhatsApp de los clientes por Meta: el secreto de la aplicación, con el que se comprueba la firma de cada aviso, y la palabra que Meta repite al dar de alta la dirección `/api/whatsapp`. Sin el secreto, la ruta no existe. |
+| `META_WHATSAPP_TOKEN`, `META_WHATSAPP_PHONE_NUMBER_ID`, `META_WHATSAPP_PLANTILLA`, `META_WHATSAPP_IDIOMA`, `META_WHATSAPP_VERSION`, `META_WHATSAPP_APP_SECRET`, `META_WHATSAPP_VERIFY_TOKEN` | Los nombres de antes de `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_TEMPLATE_CODE`, `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_GRAPH_VERSION`, `META_APP_SECRET` y `WHATSAPP_VERIFY_TOKEN`: siguen valiendo cuando falta el nuevo. |
+| `META_WHATSAPP_BOTON` | `0` si la plantilla de los códigos no lleva el botón de copiar el código. |
 | `TWILIO_WEBHOOK_URL` | Opcional. La dirección exacta configurada en Twilio para los WhatsApp entrantes, si no es `<dirección del sitio>/api/whatsapp`: Twilio firma con ella. |
 | `MANTENIMIENTO_CLAVE` | Opcional, 24 caracteres o más. Permite programar la pasada de las cotizaciones con un `POST` a `/api/cotizaciones/mantenimiento`. Sin ella esa ruta no existe. |
+| `META_WHATSAPP_PLANTILLA_ALERTA`, `META_WHATSAPP_IDIOMA_ALERTA` | Los nombres de antes de `WHATSAPP_TEMPLATE_ALERT` (la plantilla de «utilidad» de los avisos de caídas) y de su idioma. |
+| `TWILIO_WHATSAPP_ALERTA_CONTENT_SID` | Lo mismo con Twilio: el Content SID de esa plantilla. |
+| `VIGIA_SEGUNDOS`, `VIGIA_FALLOS` | El vigía: cada cuántos segundos comprueba la plataforma (60) y tras cuántos fallos seguidos avisa (3). `VIGIA_URL` dice a dónde pregunta. |
 
 Los datos de la empresa (dirección, teléfonos, horario, coordenadas del mapa, nombre y
 saludo del asistente) **no están en el código**: se editan desde `/admin/ajustes`. Ahí
@@ -1876,9 +2188,52 @@ promesa de la política de datos. `/admin/integraciones` dice qué canales de c�
 configurados. Ahí está también el interruptor de los borradores con IA de la mesa de
 ayuda, apagado por omisión.
 
-Responder por WhatsApp desde un ticket solo necesita `WHATSAPP_PROVEEDOR` y el número con
-su clave (`META_WHATSAPP_TOKEN` y `META_WHATSAPP_PHONE_NUMBER_ID`, o `TWILIO_*` y
-`TWILIO_WHATSAPP_FROM`); la plantilla es solo para los códigos.
+Responder por WhatsApp desde un ticket solo necesita WhatsApp activado y el número con su
+token (`WHATSAPP_ENABLED`, `WHATSAPP_ACCESS_TOKEN` y `WHATSAPP_PHONE_NUMBER_ID`, o con
+Twilio `TWILIO_*` y `TWILIO_WHATSAPP_FROM`); las plantillas son para los códigos y los
+avisos.
+
+### Los correos automáticos
+
+La plataforma escribe sola, según el caso, a quien le toca:
+
+| Caso | A quién | Qué lleva |
+| --- | --- | --- |
+| El equipo responde un ticket | al cliente | si tiene cuenta, el aviso de que hay respuesta (la lee en su cuenta); si escribió sin cuenta, la respuesta, porque no tiene dónde leerla |
+| Una cotización cambia: recibida, oferta nueva, respuesta, cambios recibidos, aceptada, reabierta, vencida | al contacto de la cotización | el aviso y dónde verla |
+| Una cotización pedida sin cuenta | al contacto | el enlace privado, solo por correo (el código va aparte, ver «El código, solo, por SMS o WhatsApp») |
+| Un pedido se crea o pasa de etapa | al dueño del pedido | la etapa nueva |
+| El ejecutivo comparte el seguimiento de un despacho | al correo del receptor | el enlace de seguimiento |
+
+**Ninguno lleva precios** —un correo se reenvía y se queda en buzones ajenos—; el precio
+se ve entrando. Los que llevan un enlace privado se guardan cifrados mientras esperan y se
+vacían al salir. Cada aviso entra una sola vez en la bandeja (repetir la acción no manda
+dos), y quien apaga los correos en sus preferencias deja de recibir los de su cuenta, no
+los de la campana. El personal se entera por la campana, no por correo.
+
+**Encenderlo.** Hace falta un proveedor con la forma de Resend —un `POST` con la clave
+como «Bearer» y `from`, `to`, `subject`, `text`—: Resend mismo, que es la dirección por
+defecto, u otro igual.
+
+1. Cree la cuenta y **verifique el dominio del remitente** con los registros DNS que le
+   da el proveedor. Sin dominio verificado, el proveedor rechaza el envío (o solo deja
+   escribir a la propia cuenta, para probar).
+2. Ponga `CORREO_API_CLAVE` y `CORREO_REMITENTE` («Distrisel <avisos@su-dominio>») en el
+   `.env` del servidor (ver «Producción en AWS Lightsail») y reinicie.
+   `CORREO_API_URL` ya trae la de Resend.
+3. En **Administración → Integraciones** se ve lo pendiente, lo enviado y lo que falló,
+   con el motivo.
+
+Mientras no hay proveedor nada se pierde: los correos esperan en la bandeja y salen en la
+primera pasada tras configurarlo. Una pasada se hace después de cada aviso y, además, una
+vez por minuto con la del estado del sistema, aunque nadie use el sitio; un envío fallido
+se reintenta en las siguientes, hasta ocho veces. Si la plataforma ha estado mucho tiempo sin
+proveedor, mire la bandeja antes de configurarlo: lo acumulado sale todo de golpe.
+
+Lo que **no** manda: un correo para confirmar la dirección al registrarse, el de
+restablecer la contraseña —lo resuelve administración con una provisional—, el de cuenta
+aprobada y un acuse del formulario de contacto (la página confirma en pantalla que
+llegó; el mensaje entra como ticket).
 
 ---
 
@@ -1910,6 +2265,8 @@ src/
                     sitio; index.ts las reúne
     api/chat/       asistente virtual (streaming SSE + derivación a ticket)
     api/integraciones/  avisos firmados que llegan de sistemas externos
+    api/salud/      la comprobación de salud ({ok}) que lanza la vigilancia
+    api/estado/     lo que refresca «Estado del sistema», solo para administración
   components/       interfaz compartida, paneles y widget de chat
   lib/
     datos/          consultas, un archivo por tema: catalogo, usuarios, solicitudes,
@@ -1928,6 +2285,10 @@ src/
     sello-bitacora.ts los sellos encadenados de la bitácora
     destino.ts, imagen.ts  a dónde se vuelve tras entrar; el tipo real de una imagen
     nombre-usuario.ts las reglas del nombre de usuario, compartidas con la consola
+    estado/           el estado del sistema: reglas.ts (los cuatro estados, cuándo
+                      avisar, reintentos), cola-alertas.ts (incidentes y avisos, también
+                      para el vigía), envio-alertas.ts (correo y WhatsApp),
+                      vigilancia.ts (la pasada) y vista.ts (lo que enseña la pantalla)
 scripts/            semilla, base de lanzamiento, consola de cuentas y recorridos
 demo/               demostración de un solo archivo (datos, plantilla, build, prueba)
 ```
@@ -1994,7 +2355,7 @@ escribe.
 
 | Comando | Qué hace |
 | --- | --- |
-| `npm run setup` | Genera `.env.local` y deja la base lista para publicar, con la cuenta de arranque `admin` / `admin` |
+| `npm run setup` | Genera `.env.local` y deja la base lista para publicar: el contenido de Distrisel, sin ninguna cuenta |
 | `npm run setup:demo` | Genera `.env.local` y siembra la demostración, con sus siete cuentas |
 | `npm run dev` | Servidor de desarrollo |
 | `npm run build` / `npm start` | Compilación y arranque en producción |
@@ -2006,12 +2367,75 @@ escribe.
 | `node scripts/fotos-equipos.mjs` | Carga de golpe las fotografías de los equipos desde `fotos-origen/` |
 | `node scripts/paquete.mjs` | Empaqueta la plataforma en un ZIP listo para descargar |
 | `npm run 2fa` | Segundo factor desde la consola: ver (aplicación y llaves), reiniciar —borra también las llaves— y cambiar a quién se exige |
-| `npm run db:produccion` | Base lista para publicar: catálogo, ajustes y la cuenta de arranque; sin cuentas ni pedidos de muestra |
-| `npm run usuario` | Cuentas desde la consola: listar, crear, rol, estado, contraseña |
+| `npm run db:produccion` | Base lista para publicar: el contenido, sin ninguna cuenta ni nada de muestra |
+| `npm run usuario` | Cuentas desde la consola: listar, crear (el primer administrador), rol, estado, contraseña |
+| `node scripts/respaldo.mjs` | Copias de la base: crear, listar, verificar, restaurar, podar (ver «Producción en AWS Lightsail») |
+| `node scripts/whatsapp.mjs` | WhatsApp desde la consola: `estado` (configuración sin secretos y el número según Meta), `plantillas`, `hola +593…` (la plantilla `hello_world`, para probar el número de prueba) |
+| `node scripts/vigia.mjs` | El vigía: comprueba la plataforma desde fuera y avisa si deja de contestar; `una` hace una sola comprobación (ver «Estado del sistema y avisos de caídas») |
 
 ---
 
 ## Verificación
+
+### Cómo se ejecutan
+
+Casi no hay pruebas unitarias: se comprueba recorriendo la plataforma en Chromium de
+verdad y contrastando contra la base de datos. Los recorridos necesitan dos paquetes que
+no son dependencias del proyecto, y **se instalan en la misma orden** —cada
+`npm install --no-save` poda lo que dejó el anterior, y un `npm install` que guarde
+dependencias los borra también—:
+
+```bash
+PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --no-save playwright jsqr
+npm run setup:demo
+npm run build && PORT=3100 npm start
+```
+
+**1530 comprobaciones en veintisiete recorridos.** Los que no dicen otra cosa usan el
+servidor del puerto 3100 con la base de demostración recién sembrada (`npm run db:reset`
+con el servidor **parado**: con él en marcha sigue escribiendo en el archivo viejo).
+
+| Recorrido | Qué cubre |
+| --- | --- |
+| `node scripts/prueba-portada.mjs` | la llegada, el botón de llamar, los equipos y sus fotografías (45) |
+| `node scripts/prueba-difusion.mjs` | robots.txt, mapa del sitio, canónicas, tarjeta de enlaces, datos estructurados (71) |
+| `node scripts/prueba-negocio.mjs` | ventas y analítica del negocio, las cifras del portal como atajos (43) |
+| `node scripts/prueba-analitica.mjs` | analítica de audiencia (24) |
+| `node scripts/prueba-empresas.mjs` | varias cuentas en una empresa, unirse por el RUC con aprobación (53) |
+| `node scripts/prueba-seguridad.mjs` | contraseña, segundo factor, caducidad, límite de intentos, cabeceras (160) — **con el servidor arrancado con `SESSION_IDLE_MINUTES=1`** |
+| `node scripts/prueba-segmentos.mjs` | quién llega a qué, en el código y en cada página privada (13) |
+| `node scripts/prueba-acceso.mjs` | correo o nombre de usuario, límite por cuenta, llaves de acceso (40) |
+| `node scripts/prueba-privacidad.mjs` | LOPDP: política, consentimientos, Mis datos, solicitudes, conservación (38) |
+| `node scripts/prueba-blindaje.mjs` | freno y campo trampa, confirmar la identidad antes de lo grave —también para tocar el segundo factor propio—, bitácora sellada (25) |
+| `node scripts/prueba-cotizaciones.mjs` | cotizaciones de punta a punta (94) |
+| `node scripts/prueba-pedidos.mjs` | precio fijado, etapas, cancelaciones, el seguimiento privado (43) |
+| `node scripts/prueba-catalogo.mjs` | el catálogo revisado, las hojas de seguridad, una base vieja que se pone al día (58) |
+| `node scripts/prueba-arranque.mjs` | la base de lanzamiento sin ninguna cuenta ni nada de muestra, el arranque del contenedor que no crea cuentas, el primer administrador desde la consola, y los equipos recordados que dejan de valer; con su propio servidor en el 3101 (27) |
+| `node scripts/prueba-integraciones.mjs` | la bandeja hacia Listo Soft, con un Listo Soft falso; los reintentos espaciados y el reintento al volver (38) |
+| `node scripts/prueba-asistente.mjs` | las barreras del asistente, con una API de Anthropic falsa; si la API cae, contestan las preguntas frecuentes (45) |
+| `node scripts/prueba-whatsapp.mjs` | WhatsApp de punta a punta: apagado no existe; palabra y firma sobre los bytes; sin duplicados de mensajes ni de contactos; la bandeja y unir a la cuenta; responder y los estados en cualquier orden; reintentos, lo incierto que no se reenvía y cómo se resuelve; notas internas, precios, ventana, baja y modo de prueba; estado del sistema y prueba de conexión; el aviso que cae a correo; conservación; ningún secreto en pantalla ni en el registro; con su propio servidor en el 3108 y un Meta falso en el 3992 (61) |
+| `node scripts/prueba-estado.mjs` | «Estado del sistema»: quién lo ve, los cuatro estados, destinatarios y preferencias, el aviso de prueba, un servicio que empeora, cae y se recupera, la espera, el correo caído que avisa por WhatsApp, el tope por hora, el vigía, la poda, el menú que no cabe; con su propio servidor en el 3107 y un correo y un WhatsApp falsos en el 3993 (64) |
+| `node scripts/prueba-codigos.mjs` | los códigos automáticos de los enlaces, con proveedores falsos (73) |
+| `node scripts/prueba-mesa.mjs` | la mesa de ayuda, con un WhatsApp y una API falsos, con los nombres nuevos de la configuración (72) |
+| `node scripts/prueba-retencion.mjs` | fechas, importes, estados y borrado, sin servidor (71) |
+| `node scripts/prueba-cripto.mjs` | TOTP, QR, sesión, contraseñas (y su límite de 72 bytes), sin servidor (49) |
+| `node scripts/prueba-respaldos.mjs` | copias de seguridad: en caliente con el WAL, permisos, sin temporales sueltos, copia rota, restaurar, podar, el servicio diario, sin servidor (17) |
+| `node scripts/prueba-produccion.mjs` | lo que ve el navegador en producción: ningún archivo interno por su dirección, sin mapas de fuentes ni secretos en lo que se descarga, errores sin detalles, cookies y almacenamiento, llaves para el dominio configurado; con su propio servidor en el 3106 (13) |
+| `bash scripts/prueba-pila.sh` | la pila de producción en Docker (`docker compose -f docker-compose.produccion.yml build` antes): HTTPS y redirecciones de Caddy, salud, el primer administrador desde el contenedor, entrar por https, copias y restauración, el vigía y la vigilancia, persistencia; con su propio proyecto y entorno, y los puertos 80 y 443 libres —no en el servidor de producción— (23) |
+| `node demo/build.mjs && node demo/prueba.mjs` | la demostración de un solo archivo, también a 390 y 320 px (255) — solo en el repositorio de desarrollo |
+| `node demo/build.mjs --limpia && node demo/prueba-limpia.mjs` | la demostración limpia (15) — ídem |
+
+Los que levantan su propio servidor (arranque, integraciones, asistente, códigos, mesa,
+producción, estado, whatsapp)
+necesitan `npm run build` antes y no deben correr a la vez que otro. Más
+`npm run typecheck` y `npm run lint`, que tienen que salir limpios. Analítica y negocio
+guardan capturas de pantalla para revisarlas a ojo solo si se les da una carpeta:
+`CAPTURAS=/ruta node scripts/prueba-negocio.mjs`.
+
+Una comprobación nueva no vale si no falla cuando el error vuelve: al añadirla, se
+comprueba que rechaza el comportamiento antiguo.
+
+### Lo que comprueba cada uno
 
 La plataforma se probó con un recorrido automatizado en navegador real (Chromium) que
 cubre las cuatro figuras: 30 comprobaciones sobre el sitio público, el asistente virtual,
@@ -2118,7 +2542,7 @@ creando el ticket con la transcripción de la base, pero un segundo ticket o uno
 fuera de formato no. Y que la invitación a hacerse cliente se añade una vez a lo que escribe
 el modelo, pero no a un cliente que ya entró ni con las solicitudes de cuenta cerradas.
 
-La mesa de ayuda tiene el suyo (`node scripts/prueba-mesa.mjs`, 69 comprobaciones), con su
+La mesa de ayuda tiene el suyo (`node scripts/prueba-mesa.mjs`, 72 comprobaciones), con su
 propio servidor en el 3105, un WhatsApp de Meta de mentira en el 3995 y una API de Anthropic
 de mentira en el 3994 que anotan lo que reciben. Sin servidor: que una consulta encuentra su
 predefinida y otra no recibe nada por llenar el hueco; que la respuesta de otro cliente
@@ -2128,9 +2552,9 @@ para su cuerpo y su dirección; que responder por WhatsApp es texto libre en los
 una base con mensajes de «Mensajes web», que pasan a ser tickets con su fecha, el atendido
 resuelto, sin borrar nada ni repetirse. Con el servidor: el formulario abre un ticket y
 avisa al personal; WhatsApp sin firma no entra, con firma abre un caso, lo repetido no se
-duplica, lo siguiente se suma y el móvil de una cuenta no la vincula; la campana cuenta, sin sesión contesta sin un error que ensucie la consola,
+duplica, lo siguiente se suma y el móvil de una cuenta no la vincula; la campana cuenta, sin sesión contesta sin un error que ensucie la consola, cabe en el teléfono,
 pregunta sin renovar la sesión y lleva a listas que suman lo mismo; el redactor con sus
-tres pestañas, el envío por WhatsApp, el fallo del proveedor que conserva el texto, la
+tres pestañas y el logotipo de WhatsApp solo en la suya, el envío por WhatsApp, el fallo del proveedor que conserva el texto, la
 ventana de 24 horas con el enlace a `wa.me`, la nota interna, el correo al visitante con la
 respuesta y al cliente sin ella, el estado tras enviar, la nota que el cliente no ve, su
 respuesta que reabre y avisa, la asignación que avisa; las sugerencias y las predefinidas;
@@ -2310,17 +2734,18 @@ base vieja no pise lo editado, el grupo «Otros productos», el vocabulario nuev
 direcciones viejas.
 
 La demostración de un solo archivo tiene su propio recorrido —`node demo/prueba.mjs`,
-240 comprobaciones— que además reproduce el envoltorio del anfitrión donde se
+246 comprobaciones— que además reproduce el envoltorio del sitio donde se
 publica y verifica el color de fondo en tema claro y oscuro, y que cada cifra del portal
 lleva a una lista que suma lo mismo, que sus 64 campos de texto tienen un solo formato y
 cambian al pasar por encima, y que se entra también con nombre de usuario. Comprueba las dos tarjetas de los sectores
 en la portada y que cada una lleva a su sección del catálogo, y que el asistente invita a
 hacerse cliente a un visitante —«Sí» abre el contacto con la solicitud escrita, «Ahora no»
-la retira— pero no a quien ya entró. Y la mesa de ayuda: las tres pestañas, el hilo en
+la retira— pero no a quien ya entró. Y la mesa de ayuda: las tres pestañas con el logotipo de WhatsApp en la suya, el hilo en
 sus colores, la sugerencia con el nombre de este cliente y sin el del otro, que usarla no
 envía nada, WhatsApp abierto en el teléfono y registrado, la predefinida que cuenta su uso,
 el aviso al cliente, la campana con su cifra que lleva a una lista que suma lo mismo, el
-WhatsApp simulado, el formulario de contacto convertido en ticket y que ninguna
+WhatsApp simulado, la cabecera y el panel de avisos en un teléfono de 390 y de 320 px, el
+formulario de contacto convertido en ticket y que ninguna
 ilustración de los equipos se sale de su marco. Incluye el segundo factor
 —el QR, el enrolamiento, el código gastado, los de respaldo—, el cambio de contraseña con
 sus cuatro reglas, el plazo con su banda, el restablecimiento desde administración, y la
@@ -2339,50 +2764,48 @@ que sigue entrando después de reiniciar.
 
 ## Publicar: el orden de las cosas
 
-`npm run setup` y el contenedor dejan la base lista para publicar con **una sola cuenta,
-la de arranque: usuario `admin`, contraseña `admin`**. La pidió el cliente para la primera
-vez. Como `admin`/`admin` es lo primero que prueba cualquier ataque automático, vale para
-**una sola entrada**:
+En producción **no existe ninguna cuenta por defecto**. La base de lanzamiento —la que
+dejan `npm run setup`, `npm run db:produccion` y el contenedor la primera vez que
+arranca— trae el contenido de Distrisel y ninguna cuenta, y nada las crea solo: ni al
+estrenar la base, ni al reiniciar, ni al actualizar.
 
-1. **Entre con ella en cuanto publique.** Hasta que lo haga, cualquiera que la pruebe
-   podría quedársela.
-2. Al entrar no se pasa de la pantalla de seguridad sin **elegir una contraseña propia**
-   y **activar la verificación en dos pasos** en el acto, sin los días de plazo que tiene
-   el resto del personal. Desde ese momento `admin`/`admin` ya no abre nada.
-3. Cree **su propio administrador** en Usuarios («Crear cuenta interna», rol
-   administrador).
-4. Una banda en todo el panel recuerda que la de arranque sigue ahí. Con otro
-   administrador activo, ofrece **«Eliminar la cuenta de arranque»**; queda en la bitácora
-   y, si la borra ella misma, cierra la sesión. Sin otro administrador no se deja: la
-   plataforma se quedaría sin nadie que la administre.
+Antes había una cuenta de arranque, `admin` / `admin`, para la primera entrada, y en el
+contenedor `ADMIN_EMAIL` y `ADMIN_NAME` creaban un administrador cada vez que arrancaba
+sin ninguno activo. Las dos se quitaron para producción: una contraseña conocida es lo
+primero que prueba cualquier ataque automático, y una cuenta que reaparece después de un
+reinicio es una cuenta por defecto con otro nombre. (Si una base de antes todavía tiene
+la de arranque, la banda del panel sigue ofreciendo borrarla.)
 
-```bash
-npm install
-npm run setup           # catálogo, ajustes y la cuenta de arranque; nada de muestra
-npm run build
-npm start
-```
+1. Cree el primer administrador **desde la consola del servidor**:
 
-La casilla de acceso acepta `admin` además de un correo, pero no lo anuncia: sigue
-diciendo «Correo electrónico».
+   ```bash
+   docker compose -f docker-compose.produccion.yml exec distrisel \
+     node scripts/usuarios.mjs crear gerencia@distrisel.com "Nombre Apellido" admin
+   ```
 
-Si prefiere no pasar por la de arranque: `npm run usuario crear gerencia@distrisel.com.ec
-"Nombre Apellido" admin`, o en el contenedor —Render, Docker— `ADMIN_EMAIL` y `ADMIN_NAME`.
-Después bórrela desde la banda o con `npm run usuario borrar admin`.
+   Sin Docker, `npm run usuario crear …`. Imprime una contraseña provisional, una sola
+   vez; la contraseña no se escribe nunca en la orden. Usa la misma `SESSION_SECRET` que
+   la plataforma (la del `.env`), así que su entrada en la bitácora queda sellada como las
+   demás; sin ella, en producción, la orden se niega antes de escribir nada.
+2. Entre con ella. No se pasa de la pantalla de seguridad sin **elegir una contraseña
+   propia** y **activar la verificación en dos pasos** en esa misma entrada: un
+   administrador creado desde la consola no tiene los días de plazo del resto del personal.
+3. Desde ahí, las demás cuentas se crean en `/admin/usuarios`, con el navegador.
+
+La base de lanzamiento no trae nada de muestra: solo el catálogo, las preguntas
+frecuentes, los ajustes, las fotografías de los equipos y las respuestas predefinidas —con
+el contador de usos a cero; la siembra trae cifras inventadas, y la mesa las ordena por
+uso—. El recorrido de arranque lo comprueba tabla por tabla, así que una tabla nueva que la
+siembra llene y nadie vacíe al publicar salta allí.
 
 Si la base ya era la de demostración, `npm run db:produccion` la deja limpia. Se niega si
 encuentra cuentas que no son de muestra, para no borrar clientes reales por error; con
 `--forzar` lo hace igual.
 
-La última orden imprime **una contraseña provisional**, que se enseña una sola vez. Con
-ella se entra, y la plataforma obliga a elegir una propia antes de dejar pasar a ninguna
-otra pantalla: así quien creó la cuenta no se queda sabiendo con qué se entra a ella.
-De ahí en adelante todo se hace desde `/admin/usuarios`, con el navegador.
-
 No hay nada que retirar de la pantalla de acceso: ya no lleva ningún panel de
 contraseñas. Lleva, eso sí, un recuadro «¿Olvidó su contraseña?» que manda a contacto:
-no hay restablecimiento por correo —la plataforma aún no envía correos—, así que lo
-resuelve administración con una provisional.
+no hay restablecimiento por correo —los correos de la plataforma son avisos de tickets,
+cotizaciones y pedidos—, así que lo resuelve administración con una provisional.
 
 ### Las cuentas, desde el servidor
 
@@ -2408,15 +2831,14 @@ tickets a su nombre —se los llevaría por delante— y propone suspenderla en 
 
 ## Antes de publicar
 
-- Defina `SESSION_SECRET` en la plataforma de despliegue. `npm run setup` genera
-  uno en `.env.local` si no existe, pero en un contenedor efímero hay que definirlo como
-  variable de entorno o cada despliegue cerrará las sesiones del anterior.
-- Sirva el sitio **solo por https** (Render lo hace solo). Las cabeceras HSTS y la política
+- Defina `SESSION_SECRET` en el `.env` del servidor: `docker-compose.produccion.yml` no
+  arranca sin ella. Guárdela también fuera del servidor: sin la misma clave, una copia
+  restaurada no puede leer los secretos del segundo factor.
+- Sirva el sitio **solo por https** (Caddy lo hace solo). Las cabeceras HSTS y la política
   de contenido lo dan por hecho.
-- `data/distrisel.db` es un archivo local y no se versiona. En despliegues sin disco
-  persistente (contenedores efímeros, la mayoría de plataformas *serverless*) hay que
-  migrar a una base gestionada: la capa de acceso está aislada en `src/lib/db.ts` y
-  `src/lib/data.ts`.
+- La base es un archivo SQLite en el volumen `datos` del servidor, y no se versiona. Active
+  las **instantáneas automáticas de Lightsail** además de la copia diaria: las copias
+  viven en el mismo servidor (ver «Producción en AWS Lightsail»).
 - **Listo Soft**: pedirles la documentación de su API y ajustar
   `src/lib/integraciones/listosoft.ts` —lo marcado «POR CONFIRMAR»; ya se sabe que
   permiten buscar clientes por RUC y facturas por nuestra referencia—, probarlo contra su
@@ -2445,13 +2867,22 @@ tickets a su nombre —se los llevaría por delante— y propone suspenderla en 
   - Probarlo con un móvil de la empresa antes de abrirlo: pedir una cotización con ese
     móvil, emitirla y pedir el código por los dos canales.
   - Mientras no esté, el ejecutivo da el código por teléfono, como ahora.
-- **WhatsApp en la mesa de ayuda**: con el mismo número de WhatsApp Business, dar de alta
-  `https://<su dominio>/api/whatsapp` como dirección de avisos —en Meta, con
-  `META_WHATSAPP_VERIFY_TOKEN` y suscrito a `messages`; en Twilio, como «A message comes
-  in»— y definir el secreto que firma (`META_WHATSAPP_APP_SECRET` o el token de Twilio).
-  Probarlo escribiendo desde un móvil y respondiendo desde el ticket. Escribirle primero a
-  un cliente pasadas las 24 horas necesitaría una plantilla de «utilidad» aprobada, que no
-  está hecha: hasta entonces, «Abrir en WhatsApp» desde el teléfono del ejecutivo.
+- **WhatsApp en la mesa de ayuda**: primero con el número de prueba de Meta y
+  `WHATSAPP_MODE=test` (ver «Primero, el número de prueba»): dar de alta
+  `https://<su dominio>/api/whatsapp` como webhook con `WHATSAPP_VERIFY_TOKEN`, suscrito a
+  `messages`, y `META_APP_SECRET`; probarlo escribiendo desde un móvil de prueba y
+  respondiendo desde la bandeja. **No pasar a `WHATSAPP_MODE=production` sin confirmar con
+  Meta** que la atención por WhatsApp de un distribuidor de combustible cumple su política
+  (WhatsApp no deja vender ni promocionar bienes peligrosos; ver «Lo que permite Meta»),
+  con el negocio verificado y el nombre visible aprobado. Escribirle primero a un cliente
+  pasadas las 24 horas necesitaría una plantilla de «utilidad» aprobada, que no se usa:
+  hasta entonces, «Abrir en WhatsApp» desde el teléfono del ejecutivo.
+- **Quién se entera de una caída**: en Administración → Estado del sistema, añadir a los
+  destinatarios de los avisos (gerencia, el equipo técnico) y pulsar «Enviar un aviso de
+  prueba». Para recibirlos por WhatsApp, pedir a Meta (o a Twilio) que apruebe una
+  plantilla de «utilidad» con tres variables y poner su nombre en
+  `META_WHATSAPP_PLANTILLA_ALERTA` (o su Content SID en `TWILIO_WHATSAPP_ALERTA_CONTENT_SID`).
+  Sin destinatarios, los incidentes solo se ven en la pantalla y en la campana.
 - **Los borradores con IA de la mesa de ayuda** están apagados. Antes de activarlos,
   confirmar con el asesor de protección de datos que la transferencia —el texto del ticket,
   sin nombres ni datos de contacto, a Anthropic en Estados Unidos— tiene base legal sin el
@@ -2474,10 +2905,138 @@ tickets a su nombre —se los llevaría por delante— y propone suspenderla en 
 - **Confirme que Distrisel presta el servicio de tanques en sitio** tal como está
   descrito, o retírelo: es la única afirmación de la plataforma que no proviene
   del sitio original.
-- **Con dominio propio, defina `NEXT_PUBLIC_SITE_URL` con esa dirección.** De ahí salen
-  el mapa del sitio, las direcciones canónicas, la imagen de los enlaces compartidos y
-  los datos estructurados. Sin ella, todo eso apunta a `ferhing.com` y los buscadores
-  indexan el sitio nuevo señalando al viejo, que es la peor forma de empezar. Se lee al
-  arrancar, así que basta configurarla en la plataforma de despliegue.
+- **Defina `DOMINIO` en el `.env` del servidor** (`www.distrisel.com`): de él sale
+  `NEXT_PUBLIC_SITE_URL`, y de ahí el mapa del sitio, las direcciones canónicas, la imagen
+  de los enlaces compartidos, los datos estructurados y el dominio de las llaves de acceso.
+  Sin ella, por defecto, también es `https://www.distrisel.com`. Se lee al arrancar.
 - Dé de alta el sitio en **Google Search Console** y envíe `/sitemap.xml`. Es lo que
   acorta la espera a que aparezca en los resultados.
+
+---
+
+## Producción en AWS Lightsail
+
+El servidor: **AWS Lightsail, Ubuntu 24.04 LTS, 2 GB de RAM, 2 vCPU, 60 GB**, con Docker y
+Docker Compose. Todo lo de producción está en tres archivos: `docker-compose.produccion.yml`
+(la plataforma, Caddy, las copias y el vigía), `Caddyfile` (HTTPS y redirecciones) y
+`.env.produccion.example` (la configuración, sin un solo secreto).
+
+```
+internet ──▶ Caddy :80 :443 ──▶ distrisel :3000 (solo en la red interna de Docker)
+              HTTPS, http→https,      │  ▲
+              distrisel.com→www       │  └── vigia: /api/salud cada minuto; si no contesta, avisa
+                                      ├── volumen «datos»: la base SQLite (todo está ahí)
+                                      └── respaldos: copia diaria ──▶ volumen «respaldos»
+```
+
+### Fuera del código, antes de empezar
+
+- **Lightsail**: una IP estática asignada a la instancia. En el cortafuegos, abiertos el
+  **80 y el 443 (TCP)** —el 443 UDP también, si se quiere HTTP/3— y el 22 solo para SSH,
+  mejor limitado a la IP de quien administra. El 3000 no se abre: la plataforma no escucha
+  fuera de Docker.
+- **GoDaddy**: un registro **A** de `@` (distrisel.com) y otro de `www` hacia la IP estática;
+  fuera cualquier reenvío o «parking» del dominio y cualquier registro AAAA que apunte a
+  otro sitio. Con el DNS apuntando y los puertos abiertos, Caddy pide los certificados solo.
+- **Memoria para compilar**: `next build` llega a usar más de 1 GB. Con 2 GB y la plataforma
+  en marcha, conviene un archivo de intercambio:
+
+  ```bash
+  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+  sudo mkswap /swapfile && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+  ```
+
+### La primera vez
+
+```bash
+git clone <repositorio> distrisel && cd distrisel     # la rama de producción
+cp .env.produccion.example .env && chmod 600 .env
+openssl rand -base64 48                                # → SESSION_SECRET en .env
+nano .env                                              # DOMINIO, DOMINIO_RAIZ, SESSION_SECRET
+docker compose -f docker-compose.produccion.yml up -d --build
+docker compose -f docker-compose.produccion.yml logs -f caddy   # «certificate obtained»
+docker compose -f docker-compose.produccion.yml exec distrisel \
+  node scripts/usuarios.mjs crear gerencia@distrisel.com "Nombre Apellido" admin
+```
+
+Y entrar en **https://www.distrisel.com** con la contraseña provisional: la plataforma
+pide una propia y activar la verificación en dos pasos en esa misma entrada (ver
+«Publicar: el orden de las cosas»).
+
+La compilación tarda unos minutos la primera vez. La imagen pesa unos 840 MB: lleva la
+plataforma compilada y sus dependencias de producción, y nada más —ni la documentación, ni
+los recorridos, ni la demostración, ni la siembra de muestra con sus cuentas—.
+
+### Actualizar
+
+```bash
+git pull
+docker compose -f docker-compose.produccion.yml up -d --build
+```
+
+La base y las copias están en volúmenes: no se tocan al reconstruir la imagen. Al arrancar,
+la plataforma pone al día el esquema de la base ella misma; no crea cuentas ni vuelve a
+sembrar nada. El corte dura lo que tarda en arrancar el contenedor nuevo, unos segundos.
+
+### Copias de seguridad
+
+El servicio `respaldos` hace **una copia al día**, a partir de `RESPALDO_HORA` (hora de
+Guayaquil; las 3 por defecto), y guarda las `RESPALDO_DIAS` más recientes (14). Se hacen
+en caliente, sin parar nada, con la copia de SQLite —no copiando el archivo, que con la
+plataforma escribiendo podría salir a medias—, se comprueban con `integrity_check`, se
+comprimen y quedan legibles solo por su dueño.
+
+```bash
+P="docker compose -f docker-compose.produccion.yml"
+$P exec respaldos node scripts/respaldo.mjs listar
+$P exec respaldos node scripts/respaldo.mjs crear                 # una ahora (p. ej. antes de actualizar)
+$P exec respaldos node scripts/respaldo.mjs verificar <archivo>
+$P cp respaldos:/respaldos ./respaldos-copia                    # sacarlas del contenedor
+```
+
+**Restaurar** sustituye la base entera: con la plataforma y el vigía parados —los dos la
+tienen abierta—, y sin que `run` vuelva a arrancar la plataforma (por eso el `--no-deps`):
+
+```bash
+$P stop distrisel vigia
+$P run --rm --no-deps --entrypoint node respaldos scripts/respaldo.mjs restaurar <archivo> --forzar
+$P start distrisel vigia
+```
+
+Antes de restaurar comprueba que la copia esté entera —una rota se rechaza sin tocar
+nada— y guarda la base que había como `antes-de-restaurar-…`, por si era la equivocada.
+
+Dos cosas que las copias no resuelven solas:
+
+- **Están en el mismo servidor.** Si se pierde la instancia, se pierden con ella. Active
+  las instantáneas automáticas de Lightsail y saque de vez en cuando una copia del
+  servidor (`cp`, arriba).
+- **Sirven con la misma `SESSION_SECRET`.** Los secretos del segundo factor van cifrados
+  con una clave que sale de ella. Guarde el `.env` aparte, en lugar seguro: sin él, una
+  copia restaurada obliga a todo el personal a activar el segundo factor de nuevo.
+
+### Claves y servicios externos
+
+Ninguno es obligatorio: sin ellos la plataforma funciona —el asistente en modo básico, los
+correos esperando en la bandeja, los códigos de los enlaces dictados por el ejecutivo—. Se
+añaden en el `.env` cuando se tengan, y basta
+`docker compose -f docker-compose.produccion.yml up -d` para que se apliquen, sin tocar el
+código. Viven solo en el servidor: nada de eso llega al navegador, y lo comprueba
+`prueba-produccion.mjs` poniendo cada secreto a un valor reconocible y buscándolo en todo
+lo que descarga una visita.
+
+El segundo factor y las llaves de acceso **no necesitan ningún servicio externo**: los
+códigos se calculan en el servidor (RFC 6238), el QR se dibuja en el servidor y las llaves
+se comprueban con `@simplewebauthn/server`, sin llamar a nadie. Lo único que necesitan es
+HTTPS —un navegador no ofrece llaves de acceso fuera de un contexto seguro— y el dominio
+fijo: en producción las llaves se crean para `www.distrisel.com` (sale de `DOMINIO`), y
+una llave creada para un dominio no vale en otro.
+
+### Probar la configuración de producción en local
+
+Con `DOMINIO=www.localhost` y `DOMINIO_RAIZ=localhost` en el `.env`, la misma pila arranca
+en cualquier máquina con Docker. Caddy usa entonces su propia autoridad de certificación
+—el navegador avisará de que no la conoce—, y se comprueba igual la redirección del
+dominio sin «www», el paso de http a https, las cabeceras, el primer administrador y las
+copias.

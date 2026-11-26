@@ -19,7 +19,7 @@ export interface EstadoAccion {
  *
  * La decisión de un formulario con dos salidas (aprobar o rechazar) va en un
  * campo oculto y no en el botón pulsado: con `useActionState` React no siempre
- * envía el name y value del botón (ver CLAUDE.md).
+ * envía el name y value del botón.
  */
 export function FormAccion({
   action,

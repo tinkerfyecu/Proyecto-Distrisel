@@ -23,6 +23,7 @@ import {
 import { PREGUNTA_SER_CLIENTE, quiereSerCliente } from "@/lib/asistente/intencion";
 import { GuardiaSalida, respuestaSegura } from "@/lib/asistente/salida";
 import { clasificarTema, type Tema } from "@/lib/asistente/clasificador";
+import { anotar } from "@/lib/estado/anotar";
 import type { PublicUser } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -343,6 +344,7 @@ export async function POST(request: Request) {
           let message: Anthropic.Message | null = null;
           try {
             message = await turn.finalMessage();
+            anotar("asistente_ia", true);
           } catch (error) {
             if (!corte.signal.aborted) throw error;
           }
@@ -402,11 +404,22 @@ export async function POST(request: Request) {
         send({ type: "done", ...(ofertaEnviada ? { oferta: "registro" } : {}) });
       } catch (error) {
         console.error("Error del asistente virtual:", error);
-        send({
-          type: "error",
-          message:
-            "El asistente no está disponible en este momento. Puede escribirnos desde la página de contacto.",
-        });
+        anotar("asistente_ia", false, error instanceof Anthropic.APIError ? `la API respondió ${error.status}` : "no se pudo conectar con la API");
+        if (!guardia.enviado.trim()) {
+          // La API no contestó y todavía no se enseñó nada: responde la base de
+          // conocimiento guardada, como cuando no hay clave. Mejor eso que un
+          // «no disponible» a quien solo preguntaba por un producto.
+          const respaldo = conOferta(localAnswer(pregunta).answer);
+          saveMessage(conversation.id, "assistant", respaldo);
+          send({ type: "text", value: respaldo });
+          send({ type: "done", degraded: true, ...(ofrecerCuenta ? { oferta: "registro" } : {}) });
+        } else {
+          send({
+            type: "error",
+            message:
+              "El asistente no está disponible en este momento. Puede escribirnos desde la página de contacto.",
+          });
+        }
       } finally {
         // Si la respuesta acabó antes que el clasificador, no se le espera.
         if (tema === null) corteClasificador.abort();

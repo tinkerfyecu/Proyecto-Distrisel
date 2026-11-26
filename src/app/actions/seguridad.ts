@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
+import { exigirIdentidadReciente } from "@/lib/identidad";
 import {
   confirmarEnrolamiento,
   desactivarSegundoFactor,
@@ -47,8 +48,13 @@ export interface EstadoSeguridad {
   codigos?: string[];
 }
 
+// Añadir o quitar un método, o cambiar los códigos de respaldo, pide haber
+// escrito la contraseña hace poco (ver src/lib/identidad.ts), como las acciones
+// graves de administración: con una sesión robada o un equipo sin bloquear no
+// basta para quitarle a alguien el segundo factor ni para colarle una llave propia.
 export async function iniciarEnrolamientoAction(): Promise<EstadoSeguridad> {
   const user = await requireUser();
+  await exigirIdentidadReciente();
   if (estadoSegundoFactor(user.id).totp) {
     return { error: "La aplicación de autenticación ya está activa." };
   }
@@ -88,6 +94,7 @@ export async function confirmarEnrolamientoAction(
  */
 export async function desactivarAction(): Promise<EstadoSeguridad> {
   const user = await requireUser();
+  await exigirIdentidadReciente();
   const estado = estadoSegundoFactor(user.id);
   if (exigeSegundoFactor(user.role) && estado.llaves === 0) {
     return {
@@ -115,6 +122,7 @@ export async function opcionesLlaveAction(): Promise<
   { opciones: PublicKeyCredentialCreationOptionsJSON } | { error: string }
 > {
   const user = await requireUser();
+  await exigirIdentidadReciente();
   return { opciones: await opcionesRegistro(user) };
 }
 
@@ -128,6 +136,7 @@ export async function registrarLlaveAction(
   nombre: string,
 ): Promise<EstadoSeguridad> {
   const user = await requireUser();
+  await exigirIdentidadReciente();
   const teniaFactor = estadoSegundoFactor(user.id).activo;
   const r = await registrarLlave(user, respuesta, String(nombre ?? ""));
   if ("error" in r) return { error: r.error };
@@ -145,6 +154,7 @@ export async function registrarLlaveAction(
 
 export async function quitarLlaveAction(formData: FormData): Promise<EstadoSeguridad> {
   const user = await requireUser();
+  await exigirIdentidadReciente();
   const llaveId = Number(formData.get("llaveId"));
   const estado = estadoSegundoFactor(user.id);
   const esLaUltima = !estado.totp && estado.llaves <= 1;
@@ -173,6 +183,7 @@ export async function quitarLlaveAction(formData: FormData): Promise<EstadoSegur
 
 export async function renovarCodigosAction(): Promise<EstadoSeguridad> {
   const user = await requireUser();
+  await exigirIdentidadReciente();
   if (!estadoSegundoFactor(user.id).activo) {
     return { error: "Active primero la verificación en dos pasos." };
   }

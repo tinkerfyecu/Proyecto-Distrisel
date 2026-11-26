@@ -7,6 +7,7 @@ import {
 } from "@/lib/auth";
 import {
   adminStats,
+  pendientesMesa,
   cuentaArranque,
   hayAdministradorPropio,
   pedidosPendientes,
@@ -14,6 +15,7 @@ import {
   sinLeer,
   solicitudesDerechosPendientes,
 } from "@/lib/data";
+import { serviciosConProblemas } from "@/lib/estado/vista";
 import { AvisoArranque } from "@/components/dashboard/aviso-arranque";
 import { DashboardShell, type NavItem } from "@/components/dashboard/shell";
 import { INACTIVIDAD_SEGUNDOS } from "@/lib/session";
@@ -62,6 +64,13 @@ export default async function AdminLayout({
       // Una solicitud de un titular vence en quince días: que se vea sin entrar.
       badge: solicitudesDerechosPendientes(),
     },
+    {
+      href: "/admin/estado",
+      label: "Estado del sistema",
+      icon: "estado",
+      // Lo que ahora mismo va mal, según la última pasada de vigilancia.
+      badge: serviciosConProblemas(),
+    },
     { href: "/admin/integraciones", label: "Integraciones", icon: "ajustes" },
     { href: "/admin/productos", label: "Productos", icon: "productos" },
     { href: "/admin/equipos", label: "Fotos de equipos", icon: "sitio" },
@@ -70,6 +79,7 @@ export default async function AdminLayout({
     // Los mensajes del formulario de contacto son tickets del canal «Web»: ya
     // no tienen bandeja aparte. La cifra, lo que nadie ha tomado todavía.
     { href: "/portal/tickets?filtro=sin-asignar", label: "Tickets", icon: "tickets", badge: stats.unassignedTickets },
+    { href: "/portal/whatsapp", label: "WhatsApp", icon: "mensajes", badge: pendientesMesa(user.id).whatsappSinAtender },
     { href: "/portal/respuestas", label: "Respuestas", icon: "ayuda" },
     { href: "/portal/cotizaciones", label: "Cotizaciones", icon: "negocio" },
     { href: "/portal/pedidos", label: "Solicitudes", icon: "pedidos" },

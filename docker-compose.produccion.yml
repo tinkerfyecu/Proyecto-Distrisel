@@ -1,0 +1,131 @@
+# ---------------------------------------------------------------------------
+# Producción en un servidor propio (AWS Lightsail, Ubuntu 24.04, 2 GB de RAM).
+#
+#   cp .env.produccion.example .env && chmod 600 .env      (y rellénelo)
+#   docker compose -f docker-compose.produccion.yml up -d --build
+#
+# Cuatro servicios:
+#   · distrisel  la plataforma. No publica ningún puerto: solo la ve Caddy, por
+#                la red interna de Docker.
+#   · caddy      HTTPS automático (Let's Encrypt), http → https y el dominio sin
+#                «www» → con «www». Es lo único que escucha en el 80 y el 443.
+#   · respaldos  la copia diaria de la base, con la misma imagen.
+#   · vigia      comprueba la plataforma desde fuera cada minuto y avisa si deja
+#                de contestar: si la que cae es ella, no puede avisar de nada.
+#
+# La base vive en el volumen «datos» y las copias en «respaldos»: sobreviven a
+# reinicios, actualizaciones y a volver a construir la imagen. Para actualizar:
+#   git pull && docker compose -f docker-compose.produccion.yml up -d --build
+# ---------------------------------------------------------------------------
+name: distrisel
+
+# Registros con tope: sin él, los de Docker crecen hasta llenar el disco.
+x-registro: &registro
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  distrisel:
+    build: .
+    image: distrisel-plataforma
+    restart: unless-stopped
+    # Las claves de los servicios externos (correo, IA, WhatsApp…), todas
+    # opcionales, se leen de aquí: viven solo en el servidor, nunca en el código.
+    env_file:
+      - path: .env
+        # Las obligatorias se exigen abajo; sin .env, docker compose ya se niega por
+        # ellas. Opcional para que la prueba de la pila use su propio archivo.
+        required: false
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /data/distrisel.db
+      # Sin ellas no arranca: ni clave de sesión por defecto ni dominio supuesto.
+      SESSION_SECRET: ${SESSION_SECRET:?Defina SESSION_SECRET en .env (openssl rand -base64 48)}
+      NEXT_PUBLIC_SITE_URL: https://${DOMINIO:?Defina DOMINIO en .env, p. ej. www.distrisel.com}
+      # Delante solo está Caddy: se confía en su X-Forwarded-For y en nada más.
+      PROXIES_DE_CONFIANZA: "1"
+      # Para «Estado del sistema»: ve las copias (solo lectura) y avisa si la
+      # diaria deja de hacerse.
+      RESPALDOS_DIR: /respaldos
+    volumes:
+      - datos:/data
+      - respaldos:/respaldos:ro
+    expose:
+      - "3000"
+    <<: *registro
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      - distrisel
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO}
+      DOMINIO_RAIZ: ${DOMINIO_RAIZ:?Defina DOMINIO_RAIZ en .env, p. ej. distrisel.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Los certificados: en un volumen, para no pedirlos otra vez en cada
+      # reinicio (Let's Encrypt limita cuántos se pueden pedir por semana).
+      - caddy-datos:/data
+      - caddy-config:/config
+    <<: *registro
+
+  respaldos:
+    image: distrisel-plataforma
+    # La imagen la construye el servicio «distrisel»; no hay que buscarla fuera.
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      - distrisel
+    entrypoint: ["node", "scripts/respaldo.mjs", "vigilar"]
+    # La comprobación de salud de la imagen pregunta a la web, que aquí no hay.
+    healthcheck:
+      disable: true
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /data/distrisel.db
+      RESPALDOS_DIR: /respaldos
+      RESPALDO_HORA: ${RESPALDO_HORA:-3}
+      RESPALDO_DIAS: ${RESPALDO_DIAS:-14}
+    volumes:
+      - datos:/data
+      - respaldos:/respaldos
+    <<: *registro
+
+  vigia:
+    image: distrisel-plataforma
+    pull_policy: never
+    restart: unless-stopped
+    depends_on:
+      - distrisel
+    entrypoint: ["node", "scripts/vigia.mjs"]
+    healthcheck:
+      disable: true
+    # Las mismas claves de correo y WhatsApp que la plataforma, para avisar
+    # cuando ella no puede.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      DATABASE_PATH: /data/distrisel.db
+      VIGIA_URL: http://distrisel:3000/api/salud
+      VIGIA_SEGUNDOS: ${VIGIA_SEGUNDOS:-60}
+      VIGIA_FALLOS: ${VIGIA_FALLOS:-3}
+      NEXT_PUBLIC_SITE_URL: https://${DOMINIO}
+    volumes:
+      - datos:/data
+    <<: *registro
+
+volumes:
+  datos:
+  respaldos:
+  caddy-datos:
+  caddy-config:

@@ -5,6 +5,7 @@ import type { PublicUser } from "../types";
 import {
   CONSERVACION,
   DIAS_RESPUESTA,
+  diasConservacionWhatsapp,
   VERSION_POLITICA,
   type Finalidad,
   type TipoDerecho,
@@ -282,6 +283,8 @@ export interface ResultadoPurga {
   visitas: number;
   conversaciones: number;
   contacto: number;
+  /** Conversaciones de WhatsApp sin cuenta borradas (las purgas de antes no lo traen). */
+  whatsapp?: number;
 }
 
 /**
@@ -322,7 +325,23 @@ export function purgarCaducados(): ResultadoPurga {
     db.prepare(
       "DELETE FROM contact_messages WHERE ticket_id IS NOT NULL AND ticket_id NOT IN (SELECT id FROM tickets)",
     ).run();
-    return { visitas, conversaciones, contacto };
+    // WhatsApp sin cuenta, resuelto y viejo; y los números que se quedaron sin
+    // conversaciones, salvo los que pidieron la baja (ver diasConservacionWhatsapp).
+    const dias = diasConservacionWhatsapp();
+    const whatsapp = db
+      .prepare(
+        `DELETE FROM tickets
+          WHERE canal = 'whatsapp' AND user_id IS NULL AND status IN ('resuelto','cerrado')
+            AND COALESCE(closed_at, updated_at) < datetime('now', '-' || ? || ' days')`,
+      )
+      .run(dias).changes;
+    db.prepare(
+      `DELETE FROM whatsapp_contactos
+        WHERE user_id IS NULL AND baja_el IS NULL
+          AND COALESCE(ultimo_entrante, creado) < datetime('now', '-' || ? || ' days')
+          AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.guest_phone = whatsapp_contactos.telefono)`,
+    ).run(dias);
+    return { visitas, conversaciones, contacto, whatsapp };
   })();
   const resultado = { fecha: new Date().toISOString(), ...r };
   setSetting("ultima_purga", JSON.stringify(resultado));

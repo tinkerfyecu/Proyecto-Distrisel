@@ -66,6 +66,7 @@ const RUTAS_PUBLICAS = {
   "api/integraciones/listosoft/route.ts": "la llama otro sistema; la protege una firma HMAC, no una sesión",
   "api/whatsapp/route.ts": "la llama Meta o Twilio con los WhatsApp que llegan; la protege su firma, y sin el secreto no existe",
   "api/cotizaciones/mantenimiento/route.ts": "la llama el cron de la plataforma; la protege una clave, y sin ella no existe",
+  "api/salud/route.ts": "la comprobación de salud de Docker y del vigía: solo dice {ok}, nada más",
 };
 
 const sinComprobar = [];

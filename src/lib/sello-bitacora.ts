@@ -1,5 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { claveServidor } from "./clave-servidor.ts";
 
 /**
  * El sello de la bitácora: cada entrada lleva un HMAC de su contenido y del
@@ -18,8 +19,6 @@ import { existsSync, readFileSync } from "node:fs";
  * Sin «server-only»: lo usan también la semilla y la consola de cuentas, que
  * escriben en la bitácora sin pasar por la aplicación.
  */
-
-const CLAVE_DESARROLLO = "distrisel-clave-de-desarrollo-no-usar-en-produccion";
 
 export interface EntradaBitacora {
   id: number;
@@ -49,7 +48,9 @@ function secreto(): string {
     const m = readFileSync(".env.local", "utf8").match(/^SESSION_SECRET=(.+)$/m);
     if (m) return m[1].trim().replace(/^["']|["']$/g, "");
   }
-  return CLAVE_DESARROLLO;
+  // Sin variable ni .env.local: la clave de desarrollo, salvo en producción,
+  // donde claveServidor() se niega.
+  return claveServidor();
 }
 
 export function claveBitacora(): Buffer {

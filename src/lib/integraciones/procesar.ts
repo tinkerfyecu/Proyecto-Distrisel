@@ -14,7 +14,12 @@ import {
   idEnlazado,
   marcarEnviado,
   marcarError,
+  rescatarAgotados,
 } from "../datos/integraciones";
+import { db } from "../db";
+import { anotar } from "../estado/anotar";
+import { filaServicio } from "../estado/cola-alertas";
+import { FALLOS_CAIDA } from "../estado/reglas";
 
 /**
  * Envía lo pendiente de la bandeja de salida a los sistemas conectados.
@@ -58,8 +63,15 @@ async function pasada(): Promise<{ enviados: number; fallidos: number }> {
     try {
       marcarEnviado(id, await enviar());
       enviados++;
+      // Si estaba caído y ya contesta, lo que se rindió durante la caída se
+      // reintenta en esta misma pasada (una vez: `rescatarAgotados`).
+      const estabaCaido = (filaServicio(db, "listosoft")?.fallos_seguidos ?? 0) >= FALLOS_CAIDA;
+      anotar("listosoft", true);
+      if (estabaCaido && rescatarAgotados() > 0) otraPasada = true;
     } catch (e) {
-      marcarError(id, e instanceof ErrorIntegracion ? e.message : `Error inesperado: ${(e as Error).message}`);
+      const mensaje = e instanceof ErrorIntegracion ? e.message : `Error inesperado: ${(e as Error).message}`;
+      marcarError(id, mensaje);
+      anotar("listosoft", false, mensaje);
       fallidos++;
     }
   };

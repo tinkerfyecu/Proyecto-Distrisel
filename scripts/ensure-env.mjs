@@ -11,6 +11,15 @@ import { resolve } from "node:path";
 
 const target = resolve(process.cwd(), ".env.local");
 
+// En el contenedor la clave llega del entorno (el .env del servidor, vía docker
+// compose). Escribir otra en .env.local dejaría dos claves distintas en la misma
+// máquina: Next lee las dos y gana la del entorno, pero un guion de consola que
+// no la tuviera sellaría la bitácora con la otra.
+if (process.env.SESSION_SECRET && !existsSync(target)) {
+  console.log("SESSION_SECRET llega del entorno: no se crea .env.local.");
+  process.exit(0);
+}
+
 // Quien copió `.env.example` tal cual tiene la clave de ejemplo, que está
 // publicada. Se cambia por una aleatoria: la aplicación se negaría a arrancar
 // en producción con ella, y en desarrollo dejaría firmar sesiones a cualquiera.

@@ -19,6 +19,7 @@ import { personalizar, sugerirRespuestas, type TipoSugerencia } from "@/lib/mesa
 import { restaurar, seudonimizar } from "@/lib/mesa/seudonimo";
 import { buildKnowledgeBase, CHAT_MODEL, hasApiKey } from "@/lib/ai";
 import { partirEnFrases, problemaEnFrase, type Problema } from "@/lib/asistente/salida";
+import { anotar } from "@/lib/estado/anotar";
 
 /**
  * Lo que ayuda a responder un ticket: sugerencias, borradores con IA y
@@ -151,7 +152,9 @@ export async function redactarConIAAction(entrada: {
       .map((b) => b.text)
       .join("")
       .trim();
-  } catch {
+    anotar("asistente_ia", true);
+  } catch (e) {
+    anotar("asistente_ia", false, e instanceof Anthropic.APIError ? `la API respondió ${e.status}` : "no se pudo conectar con la API");
     return { error: "La IA no respondió. Inténtelo de nuevo o escriba la respuesta a mano." };
   }
   if (!salida) return { error: "La IA no devolvió ningún texto." };

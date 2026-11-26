@@ -245,6 +245,9 @@ await cambiarEstado(b, BASE_B, pedidoB.id, "despachado");
 const factB = (codigo = "SC-2026-0001") => consulta(RUTA_B, "SELECT * FROM integracion_eventos WHERE tipo = 'venta.facturar' AND referencia = ?", codigo)[0];
 ok(factB()?.estado === "error" && /500/.test(factB().ultimo_error ?? "") && factB().intentos === 1,
    "si Listo Soft falla, la factura queda con el error y no se pierde");
+const ahoraEnLaBase = () => consulta(RUTA_B, "SELECT datetime('now') AS t")[0].t;
+ok((factB().siguiente_intento ?? "") > ahoraEnLaBase(),
+   "y no se reintenta en la pasada siguiente: espera unos minutos, más cada vez que falla");
 ok(ls.idempotencia.includes("factura-SC-2026-0001"), "cada emisión lleva el código de la solicitud como clave de idempotencia");
 
 await b.goto(BASE_B + "/admin/integraciones");
@@ -273,6 +276,35 @@ ok(ls.llamadas.includes("GET /facturas?referencia=SC-2026-0002") && posts("/fact
 ok(facturasDe("SC-2026-0002").length === 1 && factB("SC-2026-0002")?.estado === "enviado"
    && (factB("SC-2026-0002").id_externo ?? "").includes(facturasDe("SC-2026-0002")[0].numero),
    "queda una sola factura, y la bandeja la da por enviada con su número");
+
+// Listo Soft cae y vuelve: lo que se rindió durante la caída recibe otro intento
+// en cuanto algo vuelve a salir bien, sin esperar a que nadie pulse el botón.
+{
+  const escribir = new Database(RUTA_B);
+  escribir.prepare("UPDATE integracion_eventos SET estado = 'error', intentos = 5, ultimo_error = 'caído' WHERE id = ?").run(evB.id);
+  escribir.prepare(
+    `INSERT INTO servicios_estado (servicio, fallos_seguidos, ultimo_fallo) VALUES ('listosoft', 4, datetime('now'))
+     ON CONFLICT(servicio) DO UPDATE SET fallos_seguidos = 4, ultimo_fallo = datetime('now')`,
+  ).run();
+  escribir.close();
+}
+const rendido = () => consulta(RUTA_B, "SELECT * FROM integracion_eventos WHERE id = ?", evB.id)[0];
+ok(rendido().estado === "error" && rendido().intentos === 5, "un envío que agotó sus intentos durante una caída se queda quieto…");
+const vuelve = await pestaña();
+await vuelve.goto(BASE_B + "/ingresar");
+await vuelve.fill('input[name="email"]', "cliente@navieraguayas.com");
+await vuelve.fill('input[name="password"]', "Cliente2026!");
+await vuelve.click('button[type="submit"]');
+await vuelve.waitForURL((u) => !u.pathname.startsWith("/ingresar"), { timeout: 10000 });
+await vuelve.goto(BASE_B + "/cuenta/perfil");
+await vuelve.fill('input[name="phone"]', "04 2777777");
+await vuelve.click('button:has-text("Guardar cambios")');
+await vuelve.waitForTimeout(2000);
+await vuelve.context().close();
+ok(rendido().estado === "enviado" && rendido().intentos === 5,
+   "…hasta que Listo Soft vuelve a contestar: entonces se reintenta una vez, solo, y sale");
+ok(consulta(RUTA_B, "SELECT fallos_seguidos FROM servicios_estado WHERE servicio = 'listosoft'")[0]?.fallos_seguidos === 0,
+   "y el estado del sistema lo ve: Listo Soft vuelve a contestar");
 
 /* ============================================== avisos que llegan === */
 console.log("\nClientes que llegan de Listo Soft");

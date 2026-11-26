@@ -110,6 +110,10 @@ export interface TicketMessage {
   /** «portal», «web», «correo», «whatsapp» o «whatsapp_manual»; null en los de antes. */
   via: string | null;
   externo_id: string | null;
+  /** Solo en los WhatsApp que manda el equipo: el estado de entrega (src/lib/whatsapp/estados.ts). */
+  entrega?: string | null;
+  entrega_detalle?: string | null;
+  entrega_el?: string | null;
   created_at: string;
 }
 

@@ -5,7 +5,7 @@ import {
   exigirSegundoFactor,
   requireStaff,
 } from "@/lib/auth";
-import { contarCola, sinLeer, staffStats } from "@/lib/data";
+import { contarCola, pendientesMesa, sinLeer, staffStats } from "@/lib/data";
 import { mantenerSiToca } from "@/lib/cotizaciones/mantenimiento";
 import { DashboardShell, type NavItem } from "@/components/dashboard/shell";
 import { INACTIVIDAD_SEGUNDOS } from "@/lib/session";
@@ -35,6 +35,8 @@ export default async function PortalLayout({
       icon: "tickets",
       badge: stats.assignedOpen + stats.unassigned,
     },
+    // Quien escribió por WhatsApp y espera: la ventana de 24 horas corre.
+    { href: "/portal/whatsapp", label: "WhatsApp", icon: "mensajes", badge: pendientesMesa(user.id).whatsappSinAtender },
     {
       href: "/portal/cotizaciones",
       label: "Cotizaciones",

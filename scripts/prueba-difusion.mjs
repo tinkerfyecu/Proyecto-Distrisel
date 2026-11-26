@@ -97,7 +97,7 @@ ok(leerSiteUrl({ RENDER_EXTERNAL_URL: "https://distrisel.onrender.com" })
 ok(leerSiteUrl({ NEXT_PUBLIC_SITE_URL: "https://www.distrisel.com.ec/" })
      === "https://www.distrisel.com.ec",
    "una dirección configurada a mano manda sobre esa, y se limpia la barra final");
-ok(leerSiteUrl({ NEXT_PUBLIC_SITE_URL: "no es una dirección" }) === "https://ferhing.com",
+ok(leerSiteUrl({ NEXT_PUBLIC_SITE_URL: "no es una dirección" }) === "https://www.distrisel.com",
    "un valor inservible cae en el dominio de la empresa en vez de romper el sitio");
 
 /* ------------------------------------------- la tarjeta del enlace --- */

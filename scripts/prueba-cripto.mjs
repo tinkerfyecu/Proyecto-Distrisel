@@ -191,6 +191,20 @@ check("la inactividad pesa más que el tope, para explicarlo mejor", () => {
   assert.equal(caducidad(sesion("admin", 40 * 60, 13 * 60 * 60), ahoraS), "inactividad");
 });
 
+{
+  const { spawnSync } = await import("node:child_process");
+  const leer = (minutos) =>
+    spawnSync(process.execPath, ["--input-type=module", "-e",
+      'const { INACTIVIDAD_SEGUNDOS } = await import("./src/lib/session.ts"); console.log(INACTIVIDAD_SEGUNDOS);'],
+      { env: { ...process.env, SESSION_IDLE_MINUTES: minutos }, encoding: "utf8" }).stdout.trim();
+  const corta = leer("1");
+  const larga = leer("600");
+  check("la ventana de inactividad solo se acorta: una variable de pruebas no la alarga", () => {
+    assert.equal(corta, "60");
+    assert.equal(larga, "1800");
+  });
+}
+
 /* Las dos órdenes que preparan la base. No necesitan servidor, pero sí una
    base propia: se trabaja en un directorio temporal para no tocar la de verdad. */
 console.log("\nSiembras:");
@@ -223,12 +237,14 @@ console.log("\nSiembras:");
     }
   });
 
-  check("la base de lanzamiento sale con el catálogo, sin empresas y solo con la cuenta de arranque", () => {
+  check("la base de lanzamiento sale con el catálogo, sin empresas y sin ninguna cuenta", () => {
     const r = correr(["scripts/produccion.mjs"], { NODE_ENV: "production" });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const db = new Database(ruta, { readonly: true });
-    const cuentas = db.prepare("SELECT email, cuenta_arranque, debe_cambiar_contrasena FROM users").all();
-    assert.deepEqual(cuentas, [{ email: "admin", cuenta_arranque: 1, debe_cambiar_contrasena: 1 }]);
+    // Ni siquiera la de arranque «admin» / «admin», que hubo: en producción no
+    // hay contraseña por defecto; el primer administrador sale de la consola.
+    const cuentas = db.prepare("SELECT email FROM users").all();
+    assert.deepEqual(cuentas, []);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM empresas").get().n, 0);
     assert.ok(db.prepare("SELECT COUNT(*) AS n FROM products").get().n > 0);
     db.close();
@@ -284,6 +300,20 @@ console.log("\nContraseñas:");
     const con = medir(() => compararContrasena("LaMala2026!", guardado));
     const sin = medir(() => compararContrasena("LaMala2026!", undefined));
     assert.ok(sin >= con * 0.6, `con cuenta ${con.toFixed(1)} ms, sin ella ${sin.toFixed(1)} ms`);
+  });
+
+  // bcrypt no mira más allá del byte 72: por eso una contraseña nueva no puede
+  // pasar de ahí, contado en bytes.
+  const { contrasenaDemasiadoLarga } = await import("../src/lib/contrasenas.ts");
+  check("bcrypt ignora lo que va después del byte 72, y por eso no se admite más", () => {
+    const largo = bcrypt.hashSync("a".repeat(72) + "UNO", 4);
+    assert.equal(bcrypt.compareSync("a".repeat(72) + "OTRO", largo), true);
+    assert.equal(contrasenaDemasiadoLarga("a".repeat(72)), false);
+    assert.equal(contrasenaDemasiadoLarga("a".repeat(73)), true);
+  });
+  check("y cuenta bytes, no letras: una eñe ocupa dos", () => {
+    assert.equal(contrasenaDemasiadoLarga("ñ".repeat(36)), false);
+    assert.equal(contrasenaDemasiadoLarga("ñ".repeat(37)), true);
   });
 }
 

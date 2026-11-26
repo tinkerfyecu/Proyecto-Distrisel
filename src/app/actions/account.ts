@@ -12,6 +12,7 @@ import {
   registrarFallo,
 } from "@/lib/intentos";
 import { hashPassword, marcaContrasena, requireRole, requireUser } from "@/lib/auth";
+import { AVISO_CONTRASENA_LARGA, contrasenaDemasiadoLarga } from "@/lib/contrasenas";
 import { crearPedidoEmpresa, empresaQuePuedePedir, registrarConsentimiento } from "@/lib/data";
 import { avisarCliente } from "@/lib/integraciones/procesar";
 import { SESSION_COOKIE, cookieOptions, signSession } from "@/lib/session";
@@ -185,7 +186,7 @@ const passwordSchema = z
     next: z
       .string()
       .min(8, "La nueva contraseña debe tener al menos 8 caracteres.")
-      .max(200),
+      .refine((v) => !contrasenaDemasiadoLarga(v), AVISO_CONTRASENA_LARGA),
     confirm: z.string(),
   })
   .refine((d) => d.next === d.confirm, {

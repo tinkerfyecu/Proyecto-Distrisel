@@ -149,14 +149,16 @@ const desborde = await p.evaluate(
 );
 ok(desborde <= 1, `sin desbordamiento horizontal en móvil (${desborde}px)`);
 
+// Capturas para revisar a ojo, solo si se pide una carpeta: CAPTURAS=/ruta node …
+const CAPTURAS = process.env.CAPTURAS;
 await p.setViewportSize({ width: 1280, height: 1400 });
 await p.goto(BASE + "/admin/analitica");
 await p.waitForTimeout(500);
-await p.screenshot({ path: "/tmp/claude-0/-home-user-Website-test/4e41e737-7318-5f91-a387-8f44c97b80a4/scratchpad/analitica-claro.png", fullPage: false });
+if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/analitica-claro.png`, fullPage: false });
 await p.emulateMedia({ colorScheme: "dark" });
 await p.reload();
 await p.waitForTimeout(500);
-await p.screenshot({ path: "/tmp/claude-0/-home-user-Website-test/4e41e737-7318-5f91-a387-8f44c97b80a4/scratchpad/analitica-oscuro.png", fullPage: false });
+if (CAPTURAS) await p.screenshot({ path: `${CAPTURAS}/analitica-oscuro.png`, fullPage: false });
 
 await navegador.close();
 db.close();

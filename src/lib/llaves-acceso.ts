@@ -11,6 +11,7 @@ import {
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
 import { audit, db } from "./db";
+import { SITE_URL } from "./site-url";
 
 /**
  * Llaves de acceso (passkeys) como segundo factor.
@@ -56,6 +57,13 @@ interface FilaLlave extends LlaveAcceso {
 export async function sitioEsperado(): Promise<{ origen: string; rpID: string }> {
   const fijo = process.env.WEBAUTHN_ORIGEN?.trim().replace(/\/+$/, "");
   if (fijo) return { origen: fijo, rpID: new URL(fijo).hostname };
+  // En producción, con la dirección del sitio configurada, manda esa: las
+  // llaves se crean para el dominio oficial y no para lo que diga una cabecera
+  // Host. Sin configurar —las pruebas en local—, de la petición.
+  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SITE_URL?.trim()) {
+    const sitio = new URL(SITE_URL);
+    return { origen: sitio.origin, rpID: sitio.hostname };
+  }
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
   const protocolo = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
@@ -147,7 +155,10 @@ export async function registrarLlave(
       requireUserVerification: false,
     });
   } catch (e) {
-    return { error: `No se pudo comprobar la llave: ${(e as Error).message}` };
+    // El motivo exacto (origen, reto, firma) va al registro del servidor, no a
+    // quien la presenta: no le hace falta para nada y describe la comprobación.
+    console.error("Llave de acceso rechazada:", (e as Error).message);
+    return { error: "No se pudo comprobar la llave. Vuelva a intentarlo." };
   }
   if (!verificada.verified) return { error: "No se pudo comprobar la llave." };
 
@@ -222,7 +233,10 @@ export async function verificarIngresoConLlave(
       requireUserVerification: false,
     });
   } catch (e) {
-    return { error: `No se pudo comprobar la llave: ${(e as Error).message}` };
+    // El motivo exacto (origen, reto, firma) va al registro del servidor, no a
+    // quien la presenta: no le hace falta para nada y describe la comprobación.
+    console.error("Llave de acceso rechazada:", (e as Error).message);
+    return { error: "No se pudo comprobar la llave. Vuelva a intentarlo." };
   }
   if (!verificada.verified) return { error: "No se pudo comprobar la llave." };
 
@@ -236,7 +250,10 @@ export async function verificarIngresoConLlave(
 /* ---------------------------------------------------------------- quitar -- */
 
 export function quitarLlave(userId: number, llaveId: number): boolean {
-  return (
-    db.prepare("DELETE FROM llaves_acceso WHERE id = ? AND user_id = ?").run(llaveId, userId).changes > 0
-  );
+  const quitada =
+    db.prepare("DELETE FROM llaves_acceso WHERE id = ? AND user_id = ?").run(llaveId, userId).changes > 0;
+  // Quien quita una llave puede estar quitándola porque la perdió: los equipos
+  // recordados hasta ahora vuelven a pedir el segundo factor.
+  if (quitada) db.prepare("UPDATE users SET dispositivos_desde = datetime('now') WHERE id = ?").run(userId);
+  return quitada;
 }
