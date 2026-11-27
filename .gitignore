@@ -41,3 +41,10 @@ fotos-origen/
 
 # Paquetes para descargar: se generan con scripts/paquete.mjs
 paquetes/
+respaldos/
+
+# Taller 7: archivos regenerados por scripts/build-taller7.mjs
+/taller7-web/src/
+/taller7-web/public/
+/taller7-web/app/globals.css
+/taller7-web/app/icon.svg

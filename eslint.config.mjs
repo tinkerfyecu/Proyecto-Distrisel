@@ -15,6 +15,12 @@ const config = [
   {
     ignores: [
       ".next/**",
+      "taller7-web/.next/**",
+      "taller7-web/out/**",
+      "taller7-web/src/**",
+      "taller7-web/source/**",
+      "taller7-web/public/**",
+      "taller7-web/next-env.d.ts",
       "node_modules/**",
       // Lo genera Next en cada compilación y no se versiona.
       "next-env.d.ts",

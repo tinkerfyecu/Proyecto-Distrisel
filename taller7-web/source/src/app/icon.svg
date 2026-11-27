@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <!-- El emblema de Distrisel. El icono del navegador se ve sobre pestañas
+       claras y oscuras, así que el disco va sobre una placa azul de marca en
+       vez de calarse sobre el fondo. -->
+  <defs>
+    <mask id="mira">
+      <rect width="240" height="240" fill="black"/>
+      <circle cx="120" cy="120" r="86" fill="white"/>
+      <rect x="80" y="0" width="19" height="240" fill="black"/>
+      <rect x="0" y="112" width="240" height="22" fill="black"/>
+    </mask>
+  </defs>
+  <rect width="240" height="240" rx="52" fill="#0a1f47"/>
+  <circle cx="120" cy="120" r="86" fill="#ffffff" mask="url(#mira)"/>
+</svg>

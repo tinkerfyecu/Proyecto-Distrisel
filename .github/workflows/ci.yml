@@ -1,8 +1,9 @@
-
 name: Quality Gate - Distrisel
 
 on:
   push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -33,14 +34,58 @@ jobs:
       - name: Build application
         run: SESSION_SECRET="$(openssl rand -hex 32)" npm run build
 
-      - name: Prepare dist folder
-        run: |
-          mkdir -p dist
-          rsync -a --exclude='cache/' --exclude='.env*' .next/ dist/
+      - name: Build static frontend for S3
+        run: node scripts/build-taller7.mjs
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: distrisel-build
-          path: dist/
+          path: taller7-web/out/
+          retention-days: 1
           if-no-files-found: error
+
+  deploy:
+    name: Deploy to Amazon S3
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    environment: taller8-s3
+    concurrency:
+      group: distrisel-taller7-s3
+      cancel-in-progress: false
+    env:
+      S3_BUCKET: ${{ vars.TALLER7_S3_BUCKET }}
+      AWS_REGION: ${{ vars.TALLER7_AWS_REGION }}
+    steps:
+      - name: Download build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: distrisel-build
+          path: dist/
+
+      - name: Validate deployment destination
+        run: |
+          test "$S3_BUCKET" = "distrisel-taller7-tinkerfyecu"
+          test "$AWS_REGION" = "us-east-1"
+          test -f dist/index.html
+
+      - name: Configure temporary AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.TALLER7_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.TALLER7_AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.TALLER7_AWS_SESSION_TOKEN }}
+          aws-region: ${{ vars.TALLER7_AWS_REGION }}
+          force-skip-oidc: true
+
+      - name: Synchronize files with Amazon S3
+        run: |
+          aws s3 sync dist/ "s3://$S3_BUCKET/" --no-progress --exclude 'index.html'
+          aws s3 cp dist/index.html "s3://$S3_BUCKET/index.html" --cache-control 'no-cache' --content-type 'text/html; charset=utf-8'
+
+      - name: Verify public website
+        run: |
+          curl --fail --silent --show-error --retry 3 "http://$S3_BUCKET.s3-website-$AWS_REGION.amazonaws.com/" -o /tmp/distrisel-taller7.html
+          grep -q 'Distrisel' /tmp/distrisel-taller7.html
+          echo "Website: http://$S3_BUCKET.s3-website-$AWS_REGION.amazonaws.com/"
