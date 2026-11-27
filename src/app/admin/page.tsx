@@ -47,10 +47,10 @@ export default async function AdminPage() {
       {!hasApiKey() && (
         <div className="mb-6">
           <Alert tone="warn" title="Asistente virtual en modo básico">
-            No hay una clave de API de Anthropic configurada, así que el
+            No hay una clave de la API de Gemini configurada, así que el
             asistente responde con la base de preguntas frecuentes en lugar de
             usar IA. Sigue pudiendo derivar consultas a un ticket humano.
-            Configure <code className="font-mono">ANTHROPIC_API_KEY</code> para
+            Configure <code className="font-mono">GEMINI_API_KEY</code> para
             habilitar las respuestas generadas.
           </Alert>
         </div>

@@ -71,9 +71,11 @@ ok(politica.includes(`Las páginas vistas del sitio: ${CONSERVACION.visitasMeses
    && politica.includes(`${CONSERVACION.conversacionesMeses} meses`)
    && politica.includes(`plazo máximo de ${DIAS_RESPUESTA} días`),
    "los plazos que publica son los que aplica el código");
-const [a, m, d] = VERSION_POLITICA.split("-");
-ok((await visitante.innerText("[data-version-politica]")).includes(String(Number(d))) && a.length === 4 && m.length === 2,
-   `dice qué versión está vigente (${VERSION_POLITICA})`);
+// La versión es la fecha del cambio, con «.2» si fue el segundo del día.
+const [a, m, d] = VERSION_POLITICA.slice(0, 10).split("-");
+const lineaVersion = await visitante.innerText("[data-version-politica]");
+ok(lineaVersion.includes(VERSION_POLITICA) && lineaVersion.includes(String(Number(d))) && a.length === 4 && m.length === 2,
+   `dice qué versión está vigente y desde cuándo (${VERSION_POLITICA})`);
 
 /* ================================================== consentimientos === */
 console.log("\nConsentimiento expreso (art. 8)");

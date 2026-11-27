@@ -37,7 +37,7 @@ export default async function ConversacionesPage() {
       {!hasApiKey() && (
         <div className="mb-6">
           <Alert tone="warn" title="Modo básico">
-            Sin <code className="font-mono">ANTHROPIC_API_KEY</code>{" "}
+            Sin <code className="font-mono">GEMINI_API_KEY</code>{" "}
             configurada, el asistente responde con la base de preguntas
             frecuentes en lugar de generar respuestas con IA.
           </Alert>

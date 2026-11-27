@@ -5,9 +5,11 @@ import {
   exigirSegundoFactor,
   requireStaff,
 } from "@/lib/auth";
-import { contarCola, pendientesMesa, sinLeer, staffStats } from "@/lib/data";
+import { cuentaArranque, hayAdministradorPropio, sinLeer } from "@/lib/data";
 import { mantenerSiToca } from "@/lib/cotizaciones/mantenimiento";
-import { DashboardShell, type NavItem } from "@/components/dashboard/shell";
+import { AvisoArranque } from "@/components/dashboard/aviso-arranque";
+import { menuDelPanel } from "@/components/dashboard/menus";
+import { DashboardShell } from "@/components/dashboard/shell";
 import { INACTIVIDAD_SEGUNDOS } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -25,45 +27,29 @@ export default async function PortalLayout({
   await exigirSegundoFactor(user);
   const aviso = avisoSegundoFactor(user);
   mantenerSiToca();
-  const stats = staffStats(user.id);
 
-  const nav: NavItem[] = [
-    { href: "/portal", label: "Mi jornada", icon: "panel", exact: true },
-    {
-      href: "/portal/tickets",
-      label: "Tickets",
-      icon: "tickets",
-      badge: stats.assignedOpen + stats.unassigned,
-    },
-    // Quien escribió por WhatsApp y espera: la ventana de 24 horas corre.
-    { href: "/portal/whatsapp", label: "WhatsApp", icon: "mensajes", badge: pendientesMesa(user.id).whatsappSinAtender },
-    {
-      href: "/portal/cotizaciones",
-      label: "Cotizaciones",
-      icon: "negocio",
-      badge: contarCola("esperando_distrisel"),
-    },
-    {
-      href: "/portal/pedidos",
-      label: "Solicitudes",
-      icon: "pedidos",
-      badge: stats.ordersToQuote,
-    },
-    { href: "/portal/respuestas", label: "Respuestas", icon: "ayuda" },
-    { href: "/portal/notificaciones", label: "Avisos", icon: "mensajes", badge: sinLeer(user.id) },
-    { href: "/portal/clientes", label: "Clientes", icon: "usuarios" },
-    { href: "/portal/seguridad", label: "Seguridad", icon: "seguridad" },
-  ];
+  // Un administrador conserva aquí su menú entero: la mesa de ayuda es una parte
+  // de su trabajo, no otra aplicación (ver `menus.ts`).
+  const { area, nav } = menuDelPanel(user);
+  const arranque = user.role === "admin" ? cuentaArranque() : null;
 
   return (
     <DashboardShell
       user={user}
-      areaLabel="Portal interno"
+      areaLabel={area}
       nav={nav}
       inactividadSegundos={INACTIVIDAD_SEGUNDOS}
       avisoSegundoFactor={aviso}
       campana={{ sinLeer: sinLeer(user.id), todos: "/portal/notificaciones" }}
     >
+      {/* La misma banda que en /admin: si sigue la cuenta de arranque, que se vea
+          también trabajando en la mesa de ayuda. */}
+      {arranque && (
+        <AvisoArranque
+          puedeBorrar={hayAdministradorPropio()}
+          esUnoMismo={arranque.id === user.id}
+        />
+      )}
       {children}
     </DashboardShell>
   );

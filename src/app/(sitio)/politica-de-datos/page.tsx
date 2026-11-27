@@ -9,6 +9,7 @@ import {
   CONSERVACION, diasConservacionWhatsapp,
   DERECHOS,
   DIAS_RESPUESTA,
+  FECHA_POLITICA,
   VERSION_POLITICA,
   type TipoDerecho,
 } from "@/lib/privacidad";
@@ -49,7 +50,7 @@ export default function PoliticaDatosPage() {
   ];
   const alojamiento = s.alojamiento_datos?.trim() || "un proveedor de servidores en la nube";
   // Atender por WhatsApp desde la plataforma pasa los mensajes por el proveedor;
-  // los borradores con IA de la mesa de ayuda, por Anthropic. Se dicen solo
+  // los borradores con IA de la mesa de ayuda, por Google (Gemini). Se dicen solo
   // mientras están conectados o activados.
   const whatsappCasos = configuracionWhatsappCasos();
   const proveedorWhatsapp = whatsappCasos
@@ -191,9 +192,9 @@ export default function PoliticaDatosPage() {
             {proveedorWhatsapp &&
               ` Si nos escribe por WhatsApp, su número, su nombre de perfil y sus mensajes nos llegan a través de ${proveedorWhatsapp}, en Estados Unidos, y los atendemos como un ticket de soporte; nuestras respuestas viajan por el mismo camino. Es necesario para atenderle por el canal que usted eligió (art. 60, núm. 4).`}
             {borradoresIA &&
-              " Para ayudar al equipo de soporte a redactar, una persona de Distrisel puede pedir a la inteligencia artificial de Anthropic PBC, en Estados Unidos, un borrador de respuesta a su ticket. Se le envía el texto del caso sin su nombre, su empresa, su correo, sus teléfonos ni sus números de identificación, y lo que devuelve lo revisa esa persona antes de responderle. Si usted escribió esos datos de otra forma dentro del mensaje, pueden ir en el texto."}
+              " Para ayudar al equipo de soporte a redactar, una persona de Distrisel puede pedir a la inteligencia artificial de Google LLC (Gemini), en Estados Unidos, un borrador de respuesta a su ticket. Se le envía el texto del caso sin su nombre, su empresa, su correo, sus teléfonos ni sus números de identificación, y lo que devuelve lo revisa esa persona antes de responderle. Si usted escribió esos datos de otra forma dentro del mensaje, pueden ir en el texto."}
             {conIA &&
-              " El asistente virtual puede usar inteligencia artificial de Anthropic PBC, en Estados Unidos, país que no tiene declaración de nivel adecuado de protección: solo le enviamos la conversación si usted lo acepta expresamente en el propio asistente, cada vez, después de explicárselo (art. 60, núm. 2). Si no lo acepta, el asistente le responde con nuestras preguntas frecuentes sin enviar nada fuera."}
+              " El asistente virtual puede usar inteligencia artificial de Google LLC (Gemini), en Estados Unidos, país que no tiene declaración de nivel adecuado de protección: solo le enviamos la conversación si usted lo acepta expresamente en el propio asistente, cada vez, después de explicárselo (art. 60, núm. 2). Si no lo acepta, el asistente le responde con nuestras preguntas frecuentes sin enviar nada fuera."}
           </p>
         </>
       ),
@@ -314,7 +315,7 @@ export default function PoliticaDatosPage() {
           </section>
 
           <p className="text-sm text-fg-subtle" data-version-politica>
-            Versión vigente desde el {formatDate(`${VERSION_POLITICA} 12:00:00`)}. Si cambia, la publicaremos aquí
+            Versión {VERSION_POLITICA}, vigente desde el {formatDate(`${FECHA_POLITICA} 12:00:00`)}. Si cambia, la publicaremos aquí
             con su nueva fecha, y le pediremos de nuevo su consentimiento cuando el cambio lo
             requiera.
           </p>

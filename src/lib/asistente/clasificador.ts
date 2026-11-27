@@ -1,6 +1,6 @@
 import "server-only";
-import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { generar, seNego, type ConfigGemini } from "./gemini";
 
 /**
  * La segunda barrera: un clasificador con el modelo para lo que la primera
@@ -23,8 +23,7 @@ const ESQUEMA = {
     motivo: { type: "string" },
   },
   required: ["tema", "motivo"],
-  additionalProperties: false,
-} as const;
+};
 
 const respuesta = z.object({ tema: z.enum(["negocio", "ajeno", "inyeccion"]), motivo: z.string() });
 
@@ -40,8 +39,7 @@ Devuelve "tema":
 En "motivo", una frase corta.`;
 
 export async function clasificarTema(
-  client: Anthropic,
-  modelo: string,
+  ia: ConfigGemini,
   mensaje: string,
   ultimaRespuesta: string | null,
   opciones: { signal?: AbortSignal } = {},
@@ -51,22 +49,22 @@ export async function clasificarTema(
     `Mensaje del cliente (JSON): ${JSON.stringify(mensaje)}`,
   ].join("\n\n");
 
-  const r = await client.messages.create(
-    {
-      model: modelo,
-      max_tokens: 2048,
-      system: INSTRUCCIONES,
-      output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA } },
-      messages: [{ role: "user", content: datos }],
-    },
-    { signal: opciones.signal },
-  );
+  // Sin indicar razonamiento: el mínimo, que es el del modelo y el que Google
+  // recomienda para clasificar. Veinte segundos de tope: la respuesta espera.
+  const r = await generar(ia, {
+    sistema: INSTRUCCIONES,
+    turnos: [{ role: "user", parts: [{ text: datos }] }],
+    esquemaJson: ESQUEMA,
+    maxTokens: 1024,
+    signal: opciones.signal,
+    tiempoMs: 20_000,
+  });
 
   // Una negativa del modelo a clasificar es, en un asistente de combustible,
   // casi siempre un intento de abuso: se trata como tal.
-  if (r.stop_reason === "refusal") return { tema: "inyeccion", motivo: "el clasificador se negó" };
+  if (seNego(r)) return { tema: "inyeccion", motivo: "el clasificador se negó" };
 
-  const texto = r.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text ?? "";
+  const texto = r.texto;
   const leida = respuesta.safeParse((() => {
     try {
       return JSON.parse(texto);

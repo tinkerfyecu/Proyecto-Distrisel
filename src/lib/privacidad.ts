@@ -13,9 +13,14 @@
 /**
  * La versión de la política. Cada consentimiento guarda la que estaba vigente,
  * para poder demostrar a qué texto dijo que sí cada persona (art. 8: informado
- * y específico). Cámbiela cada vez que cambie el texto de la política.
+ * y específico). Cámbiela cada vez que cambie el texto de la política: la fecha
+ * del cambio y, si es el segundo del mismo día, «.2» detrás. La del 26-11-2026
+ * cambió dos veces: WhatsApp, y el proveedor de la IA del asistente.
  */
-export const VERSION_POLITICA = "2026-11-26";
+export const VERSION_POLITICA = "2026-11-26.2";
+
+/** El día desde el que vale, para decirlo en la página. */
+export const FECHA_POLITICA = VERSION_POLITICA.slice(0, 10);
 
 /**
  * Días para atender una solicitud de acceso, rectificación, eliminación u
@@ -100,7 +105,7 @@ export const FINALIDADES = {
   contacto: "Responder a este mensaje",
   cotizacion: "Preparar la cotización que solicito y avisarme de su estado",
   asistente_ia:
-    "Que el asistente con IA procese esta conversación, enviándola a Anthropic PBC, en Estados Unidos",
+    "Que el asistente con IA procese esta conversación, enviándola a Google LLC (Gemini), en Estados Unidos",
   comunicaciones: "Recibir comunicaciones comerciales y avisos de precios",
 } as const;
 

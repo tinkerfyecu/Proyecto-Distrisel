@@ -6,7 +6,7 @@
  *   A. Sin servidor: las piezas puras (sugerencias, seudónimos, WhatsApp).
  *   B. Una base con «Mensajes web» de antes, que pasan a ser tickets.
  *   C–H. Un servidor propio en el 3105, con un WhatsApp (Meta) de mentira en el
- *      3995 y una API de Anthropic de mentira en el 3994 que anota lo que recibe.
+ *      3995 y una API de Gemini de mentira en el 3994 que anota lo que recibe.
  *
  *   npm run build && node scripts/prueba-mesa.mjs
  */
@@ -115,26 +115,30 @@ const meta = createServer(async (req, res) => {
   }
   responder(404, {});
 });
-const anthropic = createServer(async (req, res) => {
+const gemini = createServer(async (req, res) => {
   const cuerpo = JSON.parse((await leer(req)) || "{}");
   recibido.ia.push(cuerpo);
-  const pide = JSON.stringify(cuerpo.messages);
+  // Como la de verdad: la clave en su cabecera y un modelo en la dirección.
+  if (req.headers["x-goog-api-key"] !== "clave-de-prueba" || !/^\/v1beta\/models\/[^/:]+:generateContent$/.test(req.url ?? "")) {
+    res.writeHead(403, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ error: { code: 403, message: "no", status: "PERMISSION_DENIED" } }));
+  }
+  const pide = JSON.stringify(cuerpo.contents);
   const texto = pide.includes("Mejora la redacción")
     ? "Estimado [persona 1], le confirmamos que revisamos su caso y le escribimos hoy."
     : "Estimado [persona 1], gracias por escribirnos. Podemos despachar a costado de buque. El galón le sale a $1,10.";
   res.writeHead(200, { "content-type": "application/json" });
   res.end(JSON.stringify({
-    id: "msg_mesa", type: "message", role: "assistant", model: cuerpo.model,
-    content: [{ type: "text", text: texto }], stop_reason: "end_turn", stop_sequence: null,
-    usage: { input_tokens: 10, output_tokens: 20 },
+    candidates: [{ content: { role: "model", parts: [{ text: texto }] }, finishReason: "STOP", index: 0 }],
+    usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 20, totalTokenCount: 30 },
   }));
 });
 await new Promise((r) => meta.listen(3995, "127.0.0.1", r));
-await new Promise((r) => anthropic.listen(3994, "127.0.0.1", r));
+await new Promise((r) => gemini.listen(3994, "127.0.0.1", r));
 
 if (await fetch(BASE + "/ingresar").then(() => true, () => false)) {
   console.log("El puerto 3105 ya está ocupado: pare ese servidor (pkill -f \"[n]ext-server\") y vuelva a empezar.");
-  meta.close(); anthropic.close();
+  meta.close(); gemini.close();
   process.exit(1);
 }
 
@@ -161,7 +165,7 @@ const ENTORNO = {
   // Los nombres de la configuración central, en producción: escribe a cualquier caso.
   WHATSAPP_ENABLED: "true", WHATSAPP_MODE: "production", WHATSAPP_ACCESS_TOKEN: META.token, WHATSAPP_PHONE_NUMBER_ID: META.numero,
   META_API_URL: "http://127.0.0.1:3995", META_APP_SECRET: META.secreto, WHATSAPP_VERIFY_TOKEN: META.palabra,
-  ANTHROPIC_API_KEY: "clave-de-prueba", ANTHROPIC_BASE_URL: "http://127.0.0.1:3994",
+  GEMINI_API_KEY: "clave-de-prueba", GEMINI_BASE_URL: "http://127.0.0.1:3994",
 };
 let servidor = null;
 const vivo = () => servidor && servidor.exitCode === null && servidor.signalCode === null;
@@ -177,7 +181,7 @@ for (let intento = 0; intento < 3; intento++) {
   }
   if (listo) break;
 }
-const parar = () => { try { process.kill(-servidor.pid, "SIGTERM"); } catch { /* ya no está */ } meta.close(); anthropic.close(); };
+const parar = () => { try { process.kill(-servidor.pid, "SIGTERM"); } catch { /* ya no está */ } meta.close(); gemini.close(); };
 process.on("exit", parar);
 for (const senal of ["SIGINT", "SIGTERM"]) process.on(senal, () => { parar(); process.exit(1); });
 
@@ -230,7 +234,10 @@ await visitante.fill('input[name="phone"]', "099 333 4455");
 await visitante.fill('textarea[name="message"]', "Necesitamos Diesel 2 para los aireadores de la camaronera, unos 6.000 galones al mes.");
 await visitante.check('input[name="aceptaPolitica"]');
 await visitante.click('form button[type="submit"]');
-await hasta(() => uno("SELECT 1 FROM tickets WHERE guest_email = 'ecevallos@camaronera.example'"));
+// Los avisos se escriben después de guardar el ticket, en otras sentencias: se
+// espera a los dos, o se cuentan a medio escribir.
+await hasta(() => uno("SELECT 1 FROM tickets WHERE guest_email = 'ecevallos@camaronera.example'")
+  && avisosAntes("ticket_nuevo") === nuevosAntes + personalActivo);
 const elena = uno("SELECT * FROM tickets WHERE guest_email = 'ecevallos@camaronera.example'");
 ok(elena?.canal === "contacto" && elena.guest_company === "Camaronera Cevallos" && elena.guest_phone === "099 333 4455" && elena.status === "abierto",
    "un mensaje de la web es un ticket del canal Web, con su empresa y su teléfono");
@@ -442,7 +449,10 @@ await jorge.fill('textarea[name="body"]', "Gracias, ya lo recibí.");
 // El formulario de la respuesta: el primer botón de envío de la página es
 // «Cerrar sesión», en la barra lateral.
 await jorge.click('form:has(textarea[name="body"]) button[type="submit"]');
-await hasta(() => ticket("TK-2026-0002").status === "abierto");
+// El estado cambia dentro de la transacción y los avisos al personal van
+// después: esperando solo al estado, a veces se contaban a medio escribir.
+await hasta(() => ticket("TK-2026-0002").status === "abierto"
+  && avisosAntes("ticket_respuesta_cliente") === respondioAntes + personalActivo);
 ok(ticket("TK-2026-0002").status === "abierto" && avisosAntes("ticket_respuesta_cliente") === respondioAntes + personalActivo,
    "su respuesta reabre el ticket y avisa al personal (sin responsable, a todos)");
 
@@ -517,7 +527,7 @@ ok(/precio/.test(await ana.locator("[data-borrador-ia] [data-revisar]").innerTex
 await textarea.fill("hola hector, le escribo a hector.villamar@pesca.example, ya vimos lo suyo");
 await ana.click('[data-ia="mejorar"]');
 await hasta(() => recibido.ia.length === 2);
-ok(!/hector\.villamar@pesca\.example|[Hh][ée]ctor/.test(JSON.stringify(recibido.ia.at(-1).messages)),
+ok(!/hector\.villamar@pesca\.example|[Hh][ée]ctor/.test(JSON.stringify(recibido.ia.at(-1).contents)),
    "«Mejorar redacción» tampoco manda el correo ni el nombre que escribió el ejecutivo");
 await ana.goto(BASE + "/politica-de-datos", { waitUntil: "networkidle" });
 const politica = await ana.locator("body").innerText();

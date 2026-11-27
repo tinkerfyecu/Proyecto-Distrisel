@@ -33,17 +33,18 @@ export default async function AjustesPage() {
         <Alert tone={hasApiKey() ? "info" : "warn"} title="Asistente con IA">
           {hasApiKey() ? (
             <>
-              Conectado al modelo{" "}
+              Conectado a Gemini, de Google, con el modelo{" "}
               <code className="font-mono">{CHAT_MODEL}</code>. Cámbielo con la
-              variable de entorno <code className="font-mono">ANTHROPIC_MODEL</code>.
+              variable de entorno <code className="font-mono">GEMINI_MODEL</code>.
             </>
           ) : (
             <>
               No hay clave de API configurada. Defina{" "}
-              <code className="font-mono">ANTHROPIC_API_KEY</code> en el archivo{" "}
-              <code className="font-mono">.env.local</code> para habilitar las
-              respuestas generadas con IA. Mientras tanto, el asistente responde
-              con las preguntas frecuentes.
+              <code className="font-mono">GEMINI_API_KEY</code> (Google AI
+              Studio, de un proyecto con facturación activa) en el{" "}
+              <code className="font-mono">.env</code> del servidor para habilitar
+              las respuestas generadas con IA. Mientras tanto, el asistente
+              responde con las preguntas frecuentes.
             </>
           )}
         </Alert>

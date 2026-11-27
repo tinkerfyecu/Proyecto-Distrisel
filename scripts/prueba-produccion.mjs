@@ -44,7 +44,7 @@ const ok = (c, t) => { n++; console.log(`${c ? "  ✓" : "  ✗"} ${t}`); if (!c
 const canario = (nombre) => `canario-${nombre}-${randomBytes(9).toString("hex")}`;
 const SECRETOS = {
   SESSION_SECRET: canario("sesion"),
-  ANTHROPIC_API_KEY: canario("anthropic"),
+  GEMINI_API_KEY: canario("gemini"),
   CORREO_API_CLAVE: canario("correo"),
   TWILIO_AUTH_TOKEN: canario("twilio"),
   META_WHATSAPP_TOKEN: canario("meta"),
@@ -65,7 +65,7 @@ const ENTORNO = {
   // las llaves siguen la configuración y no la petición.
   NEXT_PUBLIC_SITE_URL: "https://www.distrisel.com",
   // Ninguna llamada de verdad a servicios externos durante la prueba.
-  ANTHROPIC_BASE_URL: "http://127.0.0.1:9",
+  GEMINI_BASE_URL: "http://127.0.0.1:9",
   CORREO_API_URL: "https://127.0.0.1:9/",
   CORREO_REMITENTE: "Distrisel <avisos@distrisel.example>",
   WHATSAPP_ENABLED: "true",

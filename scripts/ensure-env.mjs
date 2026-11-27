@@ -54,10 +54,10 @@ writeFileSync(
 
 SESSION_SECRET=${randomBytes(48).toString("base64")}
 
-# Clave de la API de Anthropic para el asistente con IA.
-# Sin ella el asistente responde con la base de preguntas frecuentes.
-ANTHROPIC_API_KEY=
-ANTHROPIC_MODEL=claude-opus-5
+# Clave de la API de Gemini (Google) para el asistente con IA, de un proyecto
+# con facturación activa. Sin ella responde con la base de preguntas frecuentes.
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
 `,
 );
 

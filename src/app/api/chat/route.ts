@@ -1,4 +1,3 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { audit, db, getSettings } from "@/lib/db";
@@ -6,7 +5,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { createTicketFromChat } from "@/lib/tickets";
 import { registrarConsentimiento } from "@/lib/data";
 import {
-  CHAT_MODEL,
   ESCALATION_TOOL,
   buildKnowledgeBase,
   hasApiKey,
@@ -23,6 +21,16 @@ import {
 import { PREGUNTA_SER_CLIENTE, quiereSerCliente } from "@/lib/asistente/intencion";
 import { GuardiaSalida, respuestaSegura } from "@/lib/asistente/salida";
 import { clasificarTema, type Tema } from "@/lib/asistente/clasificador";
+import {
+  configuracionGemini,
+  ErrorGemini,
+  generarEnVivo,
+  seNego,
+  type LlamadaFuncion,
+  type Parte,
+  type RespuestaGemini,
+  type Turno,
+} from "@/lib/asistente/gemini";
 import { anotar } from "@/lib/estado/anotar";
 import type { PublicUser } from "@/lib/types";
 
@@ -251,13 +259,13 @@ export async function POST(request: Request) {
   /* Sin clave de API configurada, o sin consentimiento para enviar la
      conversación fuera del país, el widget responde con la base de
      conocimiento local y sigue pudiendo derivar a un ticket humano. */
-  if (!hasApiKey() || !parsed.consentimientoIA) {
+  const ia = configuracionGemini();
+  if (!hasApiKey() || !ia || !parsed.consentimientoIA) {
     const answer = conOferta(localAnswer(pregunta).answer);
     saveMessage(conversation.id, "assistant", answer);
     return respuestaFija(conversation, answer, true, ofrecerCuenta);
   }
 
-  const client = new Anthropic();
   const conocimiento = buildKnowledgeBase();
   const system = systemPrompt({
     assistantName: settings.chatbot_name || "Selva",
@@ -266,9 +274,9 @@ export async function POST(request: Request) {
 
   const anteriores = historial(conversation.id);
   const ultimaRespuesta = [...anteriores].reverse().find((m) => m.role === "assistant")?.content ?? null;
-  const messages: Anthropic.MessageParam[] = anteriores.map((m) => ({
-    role: m.role,
-    content: m.content,
+  const contenidos: Turno[] = anteriores.map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: m.content }],
   }));
 
   const stream = new ReadableStream({
@@ -286,7 +294,8 @@ export async function POST(request: Request) {
          por aquí: un mensaje puede hablar de diésel y no serlo. */
       let tema: Tema | null = null;
       let ofertaEnviada = false;
-      const clasificacion = clasificarTema(client, CHAT_MODEL, pregunta, ultimaRespuesta, {
+      let degradada = false;
+      const clasificacion = clasificarTema(ia, pregunta, ultimaRespuesta, {
         signal: corteClasificador.signal,
       }).then((r) => {
         tema = r.tema;
@@ -314,36 +323,27 @@ export async function POST(request: Request) {
         send({ type: "meta", conversationId: conversation.publicId });
 
         for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-          const turn = client.messages.stream(
-            {
-              model: CHAT_MODEL,
-              max_tokens: 2048,
-              // El prompt del sistema es idéntico en cada turno, así que se
-              // cachea: abarata y acelera cada respuesta.
-              system: [
-                {
-                  type: "text",
-                  text: system,
-                  cache_control: { type: "ephemeral" },
-                },
-              ],
-              // El asistente usa una herramienta, de modo que el razonamiento se
-              // deja activo y el coste se controla con un esfuerzo bajo.
-              output_config: { effort: "low" },
-              tools: [ESCALATION_TOOL],
-              messages,
-            },
-            { signal: corte.signal },
-          );
-
           // Cada trozo pasa por la guardia; si una frase no pasa, se corta.
-          turn.on("text", (delta) => {
-            if (!guardia.agregar(delta)) corte.abort();
-          });
-
-          let message: Anthropic.Message | null = null;
+          let message: RespuestaGemini | null = null;
           try {
-            message = await turn.finalMessage();
+            message = await generarEnVivo(
+              ia,
+              {
+                sistema: system,
+                turnos: contenidos,
+                funciones: [ESCALATION_TOOL],
+                // Holgado: el razonamiento también cuenta como salida.
+                maxTokens: 4096,
+                // Razonamiento bajo y no el mínimo del modelo: Google advierte
+                // que con el mínimo puede dejar de llamar a una herramienta.
+                razonamiento: "LOW",
+                signal: corte.signal,
+                tiempoMs: 60_000,
+              },
+              (delta) => {
+                if (!guardia.agregar(delta)) corte.abort();
+              },
+            );
             anotar("asistente_ia", true);
           } catch (error) {
             if (!corte.signal.aborted) throw error;
@@ -370,8 +370,8 @@ export async function POST(request: Request) {
             return;
           }
 
-          if (message.stop_reason !== "tool_use") {
-            if (message.stop_reason === "refusal") {
+          if (!message.llamadas.length) {
+            if (seNego(message)) {
               guardia.liberar();
               const texto =
                 "Prefiero no responder a eso. ¿Puedo ayudarle con algo sobre nuestros productos o servicios?";
@@ -385,26 +385,33 @@ export async function POST(request: Request) {
                 ofertaEnviada = true;
               }
               saveMessage(conversation.id, "assistant", final);
+            } else {
+              // Ni texto ni herramienta (se le acabó la salida razonando, por
+              // ejemplo): responde la base de conocimiento guardada, como sin IA.
+              const respaldo = conOferta(localAnswer(pregunta).answer);
+              send({ type: "text", value: respaldo });
+              saveMessage(conversation.id, "assistant", respaldo);
+              ofertaEnviada = ofrecerCuenta;
+              degradada = true;
             }
             break;
           }
 
-          const toolUses = message.content.filter(
-            (b): b is Anthropic.ToolUseBlock => b.type === "tool_use",
-          );
-          messages.push({ role: "assistant", content: message.content });
-
-          const results: Anthropic.ToolResultBlockParam[] = [];
-          for (const call of toolUses) {
-            results.push(await ejecutarHerramienta(call));
+          // El turno del modelo vuelve tal como llegó —con la firma de su
+          // razonamiento en la llamada, o la API contesta 400— y detrás, en un
+          // turno de la persona, el resultado de cada llamada.
+          contenidos.push(message.turno);
+          const resultados: Parte[] = [];
+          for (const llamada of message.llamadas) {
+            resultados.push(await ejecutarHerramienta(llamada));
           }
-          messages.push({ role: "user", content: results });
+          contenidos.push({ role: "user", parts: resultados });
         }
 
-        send({ type: "done", ...(ofertaEnviada ? { oferta: "registro" } : {}) });
+        send({ type: "done", ...(degradada ? { degraded: true } : {}), ...(ofertaEnviada ? { oferta: "registro" } : {}) });
       } catch (error) {
         console.error("Error del asistente virtual:", error);
-        anotar("asistente_ia", false, error instanceof Anthropic.APIError ? `la API respondió ${error.status}` : "no se pudo conectar con la API");
+        anotar("asistente_ia", false, error instanceof ErrorGemini ? error.message : "no se pudo conectar con la API");
         if (!guardia.enviado.trim()) {
           // La API no contestó y todavía no se enseñó nada: responde la base de
           // conocimiento guardada, como cuando no hay clave. Mejor eso que un
@@ -428,13 +435,11 @@ export async function POST(request: Request) {
       }
 
       /** La única herramienta, con lo que pide el modelo comprobado aquí. */
-      async function ejecutarHerramienta(call: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> {
-        const error = (content: string): Anthropic.ToolResultBlockParam => ({
-          type: "tool_result",
-          tool_use_id: call.id,
-          content,
-          is_error: true,
+      async function ejecutarHerramienta(call: LlamadaFuncion): Promise<Parte> {
+        const resultado = (respuesta: Record<string, unknown>): Parte => ({
+          functionResponse: { name: call.name, response: respuesta, ...(call.id ? { id: call.id } : {}) },
         });
+        const error = (mensaje: string): Parte => resultado({ error: mensaje });
         if (call.name !== ESCALATION_TOOL.name) return error("Herramienta desconocida.");
 
         // Un ticket por conversación: el modelo no puede llenar la cola.
@@ -443,7 +448,7 @@ export async function POST(request: Request) {
             `Esta conversación ya tiene el ticket ${conversation.ticketCode}. No crees otro: recuérdale ese código a la persona.`,
           );
         }
-        const datos = ticketSchema.safeParse(call.input ?? {});
+        const datos = ticketSchema.safeParse(call.args ?? {});
         if (!datos.success) {
           return error(`Datos del ticket no válidos: ${datos.error.issues.map((i) => i.path.join(".")).join(", ")}.`);
         }
@@ -466,11 +471,9 @@ export async function POST(request: Request) {
           });
           conversation.ticketCode = ticket.code;
           send({ type: "ticket", code: ticket.code });
-          return {
-            type: "tool_result",
-            tool_use_id: call.id,
-            content: `Ticket ${ticket.code} creado. Un ejecutivo responderá dentro de ${settings.support_sla_hours || 24} horas hábiles.`,
-          };
+          return resultado({
+            resultado: `Ticket ${ticket.code} creado. Un ejecutivo responderá dentro de ${settings.support_sla_hours || 24} horas hábiles.`,
+          });
         } catch (e) {
           console.error("No se pudo crear el ticket:", e);
           return error("No se pudo crear el ticket. Indica a la persona que escriba desde la página de contacto.");

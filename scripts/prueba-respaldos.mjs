@@ -8,7 +8,7 @@
  *   node scripts/prueba-respaldos.mjs
  */
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -131,6 +131,28 @@ console.log("\nLa copia diaria");
   servicio.kill("SIGKILL");
   ok(hecha && copias().filter((f) => f.startsWith("diario-")).length <= Math.max(antes, 14),
      "el servicio hace la copia del día él solo, y poda las que sobran");
+}
+
+// En una instalación nueva, el servicio arranca a la vez que la plataforma, que
+// todavía está creando la base. Si mira antes de que exista, tiene que volver a
+// mirar enseguida y no a los diez minutos.
+{
+  const otra = join(carpeta, "nueva");
+  const baseNueva = join(otra, "datos", "distrisel.db");
+  const copiasNuevas = join(otra, "respaldos");
+  const servicio = spawn(process.execPath, [join(RAIZ, "scripts/respaldo.mjs"), "vigilar"], {
+    cwd: RAIZ, env: { ...ENTORNO, DATABASE_PATH: baseNueva, RESPALDOS_DIR: copiasNuevas, RESPALDO_HORA: "0" }, stdio: "ignore",
+  });
+  await new Promise((r) => setTimeout(r, 1500));
+  mkdirSync(join(otra, "datos"), { recursive: true });
+  copyFileSync(BASE, baseNueva);
+  let hecha = false;
+  for (let i = 0; i < 50 && !hecha; i++) {
+    await new Promise((r) => setTimeout(r, 300));
+    hecha = existsSync(copiasNuevas) && readdirSync(copiasNuevas).some((f) => f.startsWith("diario-"));
+  }
+  servicio.kill("SIGKILL");
+  ok(hecha, "si arranca antes de que exista la base, hace la diaria en cuanto aparece");
 }
 
 rmSync(carpeta, { recursive: true, force: true });

@@ -1,5 +1,6 @@
 import "server-only";
 import { getSettings } from "./db";
+import { configuracionGemini, modeloGemini, type DeclaracionFuncion } from "./asistente/gemini";
 import { listFaqs, listProducts, parseSectors } from "./data";
 import { sectorCatalogo } from "./catalogo-inicial";
 import { hojaSeguridad } from "./hojas-seguridad";
@@ -12,10 +13,12 @@ import { hojaSeguridad } from "./hojas-seguridad";
  * asistente sin tocar el código.
  */
 
-export const CHAT_MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5";
+/** El modelo de Gemini que usa el asistente (GEMINI_MODEL). */
+export const CHAT_MODEL = modeloGemini();
 
+/** Con clave de Gemini, el asistente responde con IA; sin ella, con las preguntas frecuentes. */
 export function hasApiKey(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY);
+  return configuracionGemini() !== null;
 }
 
 /**
@@ -38,7 +41,7 @@ export function nombresDeProductos(): string[] {
   return listProducts().map((p) => p.name);
 }
 
-/** Contexto estable: se envía igual en cada turno y se guarda en caché. */
+/** Contexto estable: se envía igual en cada turno. */
 export function buildKnowledgeBase(): string {
   const s = getSettings();
   const products = listProducts();
@@ -136,13 +139,17 @@ Escribe en párrafos cortos, sin encabezados ni viñetas salvo que enumeres requ
 ${buildKnowledgeBase()}`;
 }
 
-/** Única herramienta: deriva la conversación a una persona del equipo. */
-export const ESCALATION_TOOL = {
+/**
+ * Única herramienta: deriva la conversación a una persona del equipo. El esquema
+ * va en el subconjunto de OpenAPI que admite Gemini (sin `additionalProperties`):
+ * lo que pida el modelo se comprueba igual en el servidor antes de crear nada.
+ */
+export const ESCALATION_TOOL: DeclaracionFuncion = {
   name: "crear_ticket_soporte",
   description:
     "Crea un ticket para que un ejecutivo de Distrisel atienda el caso. Úsala cuando la consulta requiera a una persona del equipo (cotizaciones, estado de pedidos, reclamos, facturación, documentación) o cuando no puedas responder con la base de conocimiento. Devuelve el código del ticket para que se lo confirmes a la persona.",
-  input_schema: {
-    type: "object" as const,
+  parameters: {
+    type: "object",
     properties: {
       asunto: {
         type: "string",
@@ -184,7 +191,6 @@ export const ESCALATION_TOOL = {
       },
     },
     required: ["asunto", "detalle", "categoria", "prioridad"],
-    additionalProperties: false,
   },
 };
 

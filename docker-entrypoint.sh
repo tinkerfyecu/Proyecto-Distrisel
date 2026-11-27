@@ -47,10 +47,10 @@ if ! DATABASE_PATH="$DB_PATH" node -e "
   echo "  docker compose exec distrisel node scripts/usuarios.mjs crear <correo> \"<Nombre>\" admin"
 fi
 
-if [ -n "$ANTHROPIC_API_KEY" ]; then
-  echo "Asistente virtual: respuestas generadas con IA."
+if [ -n "$GEMINI_API_KEY" ]; then
+  echo "Asistente virtual: respuestas generadas con IA (Gemini)."
 else
-  echo "Asistente virtual: modo básico (defina ANTHROPIC_API_KEY para habilitar la IA)."
+  echo "Asistente virtual: modo básico (defina GEMINI_API_KEY para habilitar la IA)."
 fi
 
 exec "$@"

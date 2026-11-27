@@ -5,7 +5,7 @@
  *                 y restablecer contraseñas
  *   empresas.ts   empresas, vincular cuentas y pedidos para unirse
  *   catalogo.ts   productos y preguntas frecuentes
- *   sitio.ts      ajustes y fotografías de los equipos
+ *   sitio.ts      ajustes e imágenes del sitio
  *   integraciones.ts  enviar lo pendiente y traer clientes de Listo Soft u otros
  *   sistema.ts    a quién avisar de las caídas del estado del sistema, y cómo
  *
@@ -13,7 +13,7 @@
  * «@/app/actions/admin» sin saber en cuál vive cada una. Para arreglar algo de
  * empresas no hace falta abrir nada de productos.
  */
-export type { AdminState } from "./estado";
+export type { AdminState, ImagenState } from "./estado";
 export * from "./usuarios";
 export * from "./empresas";
 export * from "./catalogo";

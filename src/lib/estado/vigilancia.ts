@@ -322,12 +322,12 @@ export function evaluarSistema(): ServicioVista[] {
 
   /* --- el asistente con IA --- */
   {
-    const clave = Boolean(process.env.ANTHROPIC_API_KEY);
+    const clave = Boolean(process.env.GEMINI_API_KEY?.trim());
     const encendido = getSetting("chatbot_enabled", "1") !== "0";
     servicios.push(
       externo("asistente_ia", "Asistente con IA", "Integraciones", clave && encendido,
         !encendido ? "El asistente está apagado en Ajustes"
-          : "Sin ANTHROPIC_API_KEY: responde con las preguntas frecuentes guardadas",
+          : "Sin GEMINI_API_KEY: responde con las preguntas frecuentes guardadas",
         { pendientes: 0, errores: 0, masVieja: null },
         [{ etiqueta: "Si falla", valor: "responde con las preguntas frecuentes guardadas" }]),
     );

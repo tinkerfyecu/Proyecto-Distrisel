@@ -3,10 +3,12 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import {
   getProductBySlug,
+  listarImagenesSitio,
   listProducts,
   parseSectors,
   parseSpecs,
 } from "@/lib/data";
+import { claveProducto } from "@/lib/imagenes";
 import { getSettings } from "@/lib/db";
 import {
   etiquetaJsonLd,
@@ -108,6 +110,8 @@ export default async function ProductoPage({
   const sectors = parseSectors(product);
   const sector = sectorCatalogo(product.sector);
   const hoja = hojaSeguridad(product.hoja_seguridad);
+  // La misma imagen que su tarjeta del catálogo, si administración puso una.
+  const foto = listarImagenesSitio().get(claveProducto(product.id));
   // Los del mismo sector: quien mira el Diesel 2 Pesquero busca entre los navieros.
   const others = listProducts().filter(
     (p) => p.id !== product.id && (!sector || p.sector === product.sector),
@@ -176,17 +180,25 @@ export default async function ProductoPage({
               </p>
             </div>
 
-            <div
-              className={`hidden rounded-2xl p-6 lg:block ${
-                product.accent === "accent" ? "bg-accent-500/8" : "bg-brand-500/8"
-              }`}
-            >
-              <IlustracionProducto
-                slug={product.slug}
-                sector={product.sector}
-                className="mx-auto block h-36 w-full max-w-sm"
-              />
-            </div>
+            {foto ? (
+              <div className="hidden overflow-hidden rounded-2xl lg:block" data-imagen-hueco={claveProducto(product.id)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={foto.src} alt={foto.alt} className="block h-48 w-full object-cover" />
+              </div>
+            ) : (
+              <div
+                className={`hidden rounded-2xl p-6 lg:block ${
+                  product.accent === "accent" ? "bg-accent-500/8" : "bg-brand-500/8"
+                }`}
+                data-imagen-hueco={claveProducto(product.id)}
+              >
+                <IlustracionProducto
+                  slug={product.slug}
+                  sector={product.sector}
+                  className="mx-auto block h-36 w-full max-w-sm"
+                />
+              </div>
+            )}
           </div>
         </div>
       </header>

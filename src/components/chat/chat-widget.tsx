@@ -340,9 +340,9 @@ export function ChatWidget({
               >
                 <p>
                   Para responder mejor, este asistente puede usar inteligencia artificial de
-                  Anthropic. Si lo acepta, lo que escriba aquí se envía a sus servidores en
-                  Estados Unidos para procesarlo, un país sin declaración de nivel adecuado de
-                  protección. Sin aceptarlo, le respondemos con nuestras preguntas frecuentes.{" "}
+                  Google (Gemini). Si lo acepta, lo que escriba aquí se envía a sus servidores
+                  en Estados Unidos para procesarlo, un país sin declaración de nivel adecuado
+                  de protección. Sin aceptarlo, le respondemos con nuestras preguntas frecuentes.{" "}
                   <a href="/politica-de-datos" target="_blank" className="underline">
                     Más información
                   </a>
@@ -360,7 +360,7 @@ export function ChatWidget({
             )}
             {iaDisponible && usarIA !== null && (
               <p className="text-center text-[11px] text-fg-subtle">
-                {usarIA ? "Usando IA (Anthropic, EE. UU.)." : "Respuestas básicas, sin IA."}{" "}
+                {usarIA ? "Usando IA (Google Gemini, EE. UU.)." : "Respuestas básicas, sin IA."}{" "}
                 <button type="button" onClick={() => elegirIA(!usarIA)} className="underline">
                   {usarIA ? "Dejar de usarla" : "Usar IA"}
                 </button>

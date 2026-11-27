@@ -88,7 +88,7 @@ clientes, la mesa de ayuda, el registro de ventas, las dos analíticas y la admi
 node demo/build.mjs           # versión pública (compartible con enlace abierto)
 node demo/build.mjs --con-ia  # versión con el asistente de IA
 node demo/build.mjs --limpia  # sin datos de muestra: distrisel-demo-limpia.html
-node demo/prueba.mjs          # 246 comprobaciones en Chromium (requiere playwright)
+node demo/prueba.mjs          # 266 comprobaciones en Chromium (requiere playwright)
 node demo/prueba-limpia.mjs   # 15 comprobaciones de la versión limpia
 ```
 
@@ -118,7 +118,7 @@ código de seguimiento, que es la parte que no se puede fingir. Lo que no hace e
 sostener una conversación abierta.
 
 Para enseñar el asistente con IA de verdad, lo indicado es desplegar la
-plataforma (opción C): allí corre con la clave de Anthropic y sin ninguna
+plataforma (opción C): allí corre con la clave de Gemini y sin ninguna
 restricción de este tipo.
 
 Sirve para enseñar la plataforma en una reunión o mandarla por correo. Guarda lo
@@ -239,10 +239,23 @@ facturación de la empresa.
 
 **Administradores** (`/admin`) ven el estado general de la plataforma y gestionan
 usuarios (estado, rol, alta de cuentas internas), las empresas a las que pertenecen los
-clientes, productos, preguntas frecuentes,
+clientes, productos, **las imágenes del sitio**, preguntas frecuentes,
 conversaciones del asistente, ajustes de la empresa, el **estado del sistema** con sus
 avisos de caídas, y una bitácora de auditoría. Tienen además acceso completo al portal interno y a **las dos
 analíticas** —la audiencia del sitio y el negocio—, que son exclusivas de este rol.
+
+**Un administrador tiene un solo menú, esté donde esté.** La mesa de ayuda vive en
+`/portal` y administración en `/admin`, cada una con su plantilla; cuando cada plantilla
+pintaba su propio menú, el administrador que pulsaba «Tickets» o «WhatsApp» caía en el
+menú de un empleado —sin Usuarios, sin Ajustes, sin Estado del sistema— y tenía que
+adivinar cómo volver. Ahora las dos plantillas piden el menú a
+`src/components/dashboard/menus.ts`: un empleado sigue viendo el del portal y un
+administrador ve el suyo en las dos zonas, por grupos —General, Mesa de ayuda, Sitio y
+catálogo, Cuentas y datos, Sistema, Mi cuenta—, porque con más de veinte entradas una lista
+plana obligaba a leerla entera. Incluye lo que antes solo veía un empleado: Mi jornada,
+Clientes, Avisos y su propia Seguridad, a la que solo se llegaba por la banda del plazo del
+segundo factor. La entrada marcada compara solo la ruta: «Tickets» lleva el filtro
+`?filtro=sin-asignar` y, comparando la dirección entera, no se marcaba nunca.
 
 ---
 
@@ -1425,7 +1438,7 @@ publicar, como las preguntas frecuentes.
 
 Con la clave de IA y el interruptor «Borradores con IA en los tickets» de Ajustes —apagado
 por omisión—, el redactor añade «Redactar con IA» y «Mejorar redacción». Como el texto del
-cliente iría a Anthropic, en Estados Unidos, el caso sale **sin nombres, correos,
+cliente iría a Google (Gemini), en Estados Unidos, el caso sale **sin nombres, correos,
 teléfonos ni números de identificación** (`src/lib/mesa/seudonimo.ts` los cambia por marcas
 y los devuelve a su sitio en la respuesta); el modelo tiene instrucciones de no inventar
 precios ni fechas y de dejar huecos entre corchetes, y lo que devuelve trae marcadas las
@@ -1493,15 +1506,53 @@ transcripción completa de la conversación adjunta, lo enlaza a la conversació
 el código para confirmárselo a la persona. A los visitantes sin sesión les pide nombre y
 correo antes de crearlo.
 
-**Sin `ANTHROPIC_API_KEY` el widget sigue funcionando**: responde con la pregunta
+**Sin `GEMINI_API_KEY` el widget sigue funcionando**: responde con la pregunta
 frecuente más parecida a la consulta y mantiene el botón para hablar con un ejecutivo, que
 crea el ticket igual. Es una degradación consciente, no un fallo — el panel de
 administración avisa cuando está en ese modo.
 
-Detalles técnicos: usa la API de Anthropic con respuesta en streaming (SSE) hacia el
-navegador, guarda el prompt del sistema en caché entre turnos y corre con esfuerzo bajo
-(`effort: "low"`), que en un asistente de soporte da buena calidad sin latencia
-innecesaria.
+### La IA: Gemini, de Google
+
+El asistente y los borradores de la mesa usan **Gemini** con el modelo
+**`gemini-3.5-flash-lite`** (`GEMINI_MODEL` lo cambia): el modelo rápido y barato de Google
+para mucho volumen, que es lo que pide un asistente de soporte. Antes usaba la API de
+Anthropic; se cambió a petición del cliente y la de Anthropic se retiró del todo —código,
+dependencia, variables y textos—.
+
+- **Sin SDK.** `src/lib/asistente/gemini.ts` habla con la API REST de Google con `fetch`:
+  `streamGenerateContent` (eventos SSE) para la conversación, que se enseña a medida que
+  llega, y `generateContent` para el clasificador y los borradores. Todo lo que depende de
+  la forma de la API está en ese archivo; si Google la cambia, se cambia ahí.
+- **La clave va en la cabecera `x-goog-api-key`**, nunca en la dirección (`?key=`): las
+  direcciones acaban en los registros de errores y de los proxies. Y solo por https.
+- **La herramienta del ticket** se declara como función (`functionDeclarations`). Cuando el
+  modelo la llama, la plataforma le devuelve su turno **tal como llegó**: Gemini 3 pone en
+  la llamada una «firma de razonamiento» (`thoughtSignature`) y, si no vuelve con ella,
+  contesta 400. Detrás va el resultado, en un turno de la persona.
+- **Razonamiento bajo en la conversación** (`thinkingLevel: LOW`); el clasificador va con el
+  mínimo, que es el del modelo y el que Google recomienda para clasificar (con el mínimo,
+  avisa, el modelo puede dejar de llamar a una herramienta). Sin temperatura: este modelo la
+  ignora. El tope de salida es holgado porque el razonamiento cuenta como salida.
+- **El clasificador** pide salida estructurada (`responseMimeType: application/json` con su
+  esquema): solo puede devolver uno de los tres temas.
+- **Si Google se niega a responder** (sus filtros: `promptFeedback.blockReason` o un final
+  `SAFETY`, `PROHIBITED_CONTENT`…), la asistente lo dice con sus palabras; **si se queda sin
+  salida** sin haber escrito nada, contestan las preguntas frecuentes; **si la API falla o
+  tarda más de un minuto**, igual, y el fallo queda en «Estado del sistema».
+- **Dos reglas de esta generación de modelos** que la plataforma ya cumple: una petición que
+  termina con un turno del modelo da 400 (las nuestras terminan con la persona o con el
+  resultado de la herramienta), y dos mensajes seguidos de la persona —si la respuesta de en
+  medio se bloqueó— se juntan en un turno.
+- Google rotula ya `generateContent` como la API «de siempre» (*legacy*) frente a su nueva
+  API de interacciones, pero no le ha puesto fecha de retirada y el modelo la admite. Si un
+  día hay que pasarse, el cambio queda dentro de `gemini.ts`.
+
+**La clave, de un proyecto con facturación activa.** En el nivel gratuito de la API de
+Gemini, Google puede usar lo que se le envía para mejorar sus productos, con revisores
+humanos, y sus condiciones piden no enviarle datos personales. En un proyecto de Google
+Cloud con facturación activa no lo usa para eso: lo guarda un tiempo limitado solo para
+detectar abusos. Las conversaciones de los clientes son datos personales, así que la clave
+se crea en Google AI Studio **dentro de un proyecto con facturación**.
 
 ### Invitar a hacerse cliente
 
@@ -1581,15 +1632,18 @@ rige la misma primera barrera. **La demostración de un solo archivo** usa las m
 barreras puras —su compilación incrusta estos mismos archivos, no una copia— y sus
 instrucciones de IA llevan los mismos límites.
 
-**Lo que no se activó a propósito**: el reenvío automático a otro modelo cuando el primero
-se niega a responder (*fallbacks* de la API). En un asistente de combustible, una negativa
-del modelo es casi siempre un intento de abuso; rescatarla con otro modelo iría contra lo
-que se quiere. Se responde con una negativa amable.
+**Lo que no se hace a propósito**: reintentar con otro modelo cuando el primero se niega a
+responder. En un asistente de combustible, una negativa es casi siempre un intento de
+abuso; rescatarla con otro modelo iría contra lo que se quiere. Se responde con una
+negativa amable.
 
 **Cómo se prueba sin gastar ni depender de una clave**: `node scripts/prueba-asistente.mjs`
-levanta una API de Anthropic falsa que contesta en streaming como la de verdad —con un
+levanta una API de Gemini falsa que contesta en streaming como la de Google —con un
 modelo que inventa precios, fechas y datos técnicos a propósito y pide tickets de más— y
-anota todo lo que recibe, para comprobar qué llegó al modelo y qué no.
+anota todo lo que recibe, para comprobar qué llegó al modelo y qué no. Exige lo mismo que la
+de verdad: la clave en su cabecera, la firma de razonamiento de vuelta con la llamada y no
+terminar con un turno del modelo; si algo falta, contesta 400 como Google. Lo que no se ha
+podido probar aquí es la API real: no hay una clave en este entorno.
 
 ---
 
@@ -1735,35 +1789,87 @@ flota pesquera, generadores de diésel— y lleva al producto que le corresponde
 con su volumen mínimo. La flota de transporte pesado se quitó en la revisión de
 contenido: Distrisel no vende a ese segmento.
 
-### Las fotografías de los equipos
+### Imágenes del sitio: cada dibujo admite una fotografía
 
-Cada tarjeta puede llevar una fotografía. Mientras no la haya, lleva la escena
-del producto que alimenta a ese equipo, encuadrada distinto en cada una: los que
-arden con Fuel Oil comparten dibujo y se leen como una familia, sin parecer la
-misma tarjeta pegada varias veces.
+Todos los dibujos que ve el público se pueden sustituir por una fotografía desde
+**Administración → Imágenes del sitio** (`/admin/imagenes`), sin tocar el repositorio
+ni volver a desplegar. Antes solo los equipos de la portada lo admitían; los sectores,
+los productos y la franja del autotanque eran dibujos fijos en el código.
+
+Están **ordenadas en carpetas según dónde se ven**, porque lo que más cuesta al cambiar
+una imagen es saber cuál es cuál:
+
+| Carpeta | Qué hay | Recorte |
+| --- | --- | --- |
+| Portada | La franja ancha que cierra la primera pantalla, donde llega el autotanque | 1920×480 |
+| Sectores del catálogo | Las tarjetas grandes de la portada: industrial y naviero | 1200×450 |
+| Equipos que abastecemos | Las seis tarjetas de la portada | 1200×675 |
+| Productos | Una por producto: su tarjeta del catálogo y la cabecera de su ficha | 1200×450 |
+
+Las carpetas son las zonas del sitio y no algo que se crea a mano: así una imagen no
+puede acabar en una carpeta que no dice dónde se ve. Cada tarjeta enseña lo que el
+público ve hoy —la fotografía, o el dibujo con la marca «Dibujo»— a su medida real, dónde
+aparece con un enlace para ir a verla, y quién la cambió y cuándo. Arriba se elige la
+carpeta, se busca (por nombre, producto o descripción, sin importar las tildes) y se
+filtra entre las que tienen fotografía y las que siguen con el dibujo; cada carpeta dice
+cuántas de las suyas tienen ya fotografía.
+
+**Cada fotografía lleva un nombre y una descripción.** El nombre («Autotanque en Durán,
+2026») solo se ve en administración y sirve para reconocerla; al subirla toma el del
+archivo si aún no tenía uno, y al cambiarla por otra se conserva. La descripción es el
+texto alternativo que oye quien usa lector de pantalla; vacía, la imagen se trata como
+decorativa, porque el nombre del equipo o del producto ya está escrito al lado.
+
+**Quitar no deja un hueco**: vuelve el dibujo de siempre, así que se pueden ir
+sustituyendo de una en una a medida que lleguen las buenas. Pide confirmación («¿Volver
+al dibujo?») en la misma tarjeta, sin ventanas emergentes. La franja de la portada avisa
+de que, con fotografía, deja de ser la animación del autotanque que llega al desplazarse.
+
+La lista de huecos y carpetas está en `src/lib/imagenes.ts`. Los equipos conservan su
+clave de antes (`caldera`, `naviero`…), así que las fotografías ya subidas siguen en su
+sitio; los productos se guardan por su identificador y no por su dirección, que se puede
+cambiar en administración y dejaría la foto huérfana. La acción solo acepta claves de
+huecos que existen hoy.
+
+La demostración de un solo archivo tiene la misma pantalla, con las mismas carpetas; su
+carpeta Portada trae además la escena del puerto junto al titular, que solo existe en la
+portada de la demostración. Allí las fotografías se guardan en el navegador, recortadas
+algo más pequeñas para no llenar su almacenamiento.
+
+#### Los equipos
+
+Cada tarjeta de equipo, mientras no tenga fotografía, lleva la escena del producto que
+alimenta a ese equipo, encuadrada distinto en cada una: los que arden con Fuel Oil
+comparten dibujo y se leen como una familia, sin parecer la misma tarjeta pegada varias
+veces.
 
 El sector agrícola es la excepción: lo alimenta el Diesel 2 Industrial, cuya escena es un
 autotanque, y una tarjeta de campo con un camión no dice «campo». Lleva dibujo
 propio —un tractor sobre los surcos—, declarado con `escena: "campo"` en
 `src/lib/equipos.ts`.
 
-**Se cambian desde `/admin/equipos`**, sin tocar el repositorio ni volver a
-desplegar: la administración enseña los seis equipos con su imagen de hoy y cada
-uno tiene «Subir», «Cambiar» y «Quitar». Quitar no deja un hueco —el equipo
-vuelve a su ilustración—, así que se pueden ir sustituyendo de una en una a
-medida que lleguen las buenas.
+«Fotos de equipos» (`/admin/equipos`) es ahora la carpeta «Equipos que abastecemos»;
+la dirección de antes lleva a ella.
 
-El recorte a 16:9 lo hace el navegador antes de subir nada. Por eso da igual
-llegar con una fotografía de ocho megas: se sube ya recortada a 1200×675 y
-pesando unos doscientos kilos, y el servidor no necesita ninguna biblioteca de
-imágenes. Cada cambio queda en la bitácora de auditoría con quién lo hizo.
+#### Cómo se guardan y se sirven
+
+El recorte lo hace el navegador antes de subir nada, a la medida de cada hueco. Por
+eso da igual llegar con una fotografía de ocho megas: se sube ya recortada y pesando
+unos doscientos kilos, y el servidor no necesita ninguna biblioteca de imágenes; solo
+comprueba por los bytes que de verdad es un JPEG, PNG o WebP y que no pasa de 2 MB.
+Cada cambio —subir, renombrar, quitar— queda en la bitácora de auditoría con quién lo
+hizo.
 
 **Las fotografías viven en la base de datos**, no en el disco. De la carpeta
 `public/` solo se publica lo que existía al compilar, así que una imagen subida
 después no se vería hasta el siguiente despliegue; en la base viajan con el
-volumen de datos y sobreviven a los despliegues igual que los pedidos. Se sirven
-por `/equipos/<equipo>` con la fecha del último cambio en la dirección, de modo
-que se pueden cachear un año sin riesgo de que se siga viendo la anterior.
+volumen de datos y sobreviven a los despliegues igual que los pedidos. La tabla
+conserva el nombre de cuando solo guardaba equipos (`equipment_photos`), con dos
+columnas nuevas para el nombre y la descripción que una base de antes recibe sola al
+arrancar. Se sirven por `/imagenes/<clave>` con la fecha del último cambio en la
+dirección, de modo que se pueden cachear un año sin riesgo de que se siga viendo la
+anterior; `/equipos/<equipo>`, la dirección de antes, sirve lo mismo para que una página
+guardada en una caché siga viéndose.
 
 Las que trae el repositorio están en `seed/equipos/` y las carga la semilla, así
 que **`npm run db:reset` devuelve las originales** después de cualquier cambio.
@@ -2101,7 +2207,7 @@ hace por sí sola, artículo por artículo:
 | Eliminar, salvo obligación legal (arts. 15 y 18) | «Anonimizar la cuenta y atender» deja la cuenta sin nombre, correo, teléfono, empresa ni RUC, suspendida, y borra preferencias, segundo factor, conversaciones del asistente y mensajes del formulario. Las solicitudes de combustible y su facturación se conservan, ya sin decir de quién son, por la obligación tributaria (art. 18.2). |
 | Oposición al marketing y a la elaboración de perfiles (art. 16) | Las comunicaciones comerciales se quitan en Preferencias, con constancia. La medición de visitas respeta Do Not Track, Global Privacy Control y un interruptor «No contar mis visitas» en la política. No se guarda la IP. |
 | Conservar lo necesario y nada más (art. 10, i) | Una limpieza diaria —la primera visita del día de un administrador— borra las páginas vistas de más de 13 meses, las conversaciones del asistente que no acabaron en ticket de más de 12 y los mensajes de contacto atendidos de más de 24. «Limpiar ahora» en Privacidad. |
-| Transferencias internacionales (arts. 55 a 60) | El asistente con IA envía la conversación a Anthropic, en Estados Unidos, que no tiene declaración de nivel adecuado. Solo lo hace con un sí expreso en el propio widget, tras explicarlo (art. 60.2); sin él, responde con las preguntas frecuentes y no sale nada del servidor. El servidor lo comprueba en cada mensaje. Los códigos por SMS o WhatsApp pasan por Twilio o Meta, fuera del país, porque la persona los pide para abrir su enlace (art. 60.4): la política los nombra solo cuando están configurados, y el mensaje lleva el móvil y el código, nada más. |
+| Transferencias internacionales (arts. 55 a 60) | El asistente con IA envía la conversación a Google (Gemini), en Estados Unidos, que no tiene declaración de nivel adecuado. Solo lo hace con un sí expreso en el propio widget, tras explicarlo (art. 60.2); sin él, responde con las preguntas frecuentes y no sale nada del servidor. El servidor lo comprueba en cada mensaje. Los códigos por SMS o WhatsApp pasan por Twilio o Meta, fuera del país, porque la persona los pide para abrir su enlace (art. 60.4): la política los nombra solo cuando están configurados, y el mensaje lleva el móvil y el código, nada más. |
 | Seguridad (art. 37) | Lo de «Seguridad»: contraseñas con bcrypt, segundo factor del personal, caducidad, límite de intentos, política de contenido, segmentación comprobada. |
 | Sin decisiones automatizadas (art. 20) | No las hay: el asistente responde y deriva; habilitar clientes, cotizar y despachar lo decide una persona. La política lo dice. |
 
@@ -2121,7 +2227,8 @@ política antes de publicarla:
   país declarado adecuado, o firme con el proveedor cláusulas que den las garantías del art.
   57. Escriba el proveedor y el país en Ajustes.
 - **Contratos con los encargados** —el alojamiento, Listo Soft si se conecta, Twilio o Meta
-  si se activan los códigos por SMS o WhatsApp y, si activa la IA, Anthropic—: que traten
+  si se activan los códigos por SMS o WhatsApp y, si activa la IA, Google (las condiciones
+  de la API de Gemini para proyectos con facturación)—: que traten
   los datos solo por cuenta de Distrisel (art. 34). Twilio y Meta procesan el móvil y el
   código fuera del Ecuador; la política lo dice en cuanto están configurados.
 - **Si hay una vulneración de seguridad**: notificarla a la Superintendencia de
@@ -2155,8 +2262,8 @@ Copie `.env.example` a `.env.local` (o deje que `npm run setup` lo genere):
 | Variable | Para qué sirve |
 | --- | --- |
 | `SESSION_SECRET` | Firma las cookies de sesión. **Obligatoria en producción**: la aplicación se niega a arrancar sin ella. |
-| `ANTHROPIC_API_KEY` | Habilita las respuestas con IA del asistente. Sin ella funciona en modo básico. |
-| `ANTHROPIC_MODEL` | Modelo del asistente. Por defecto `claude-opus-5`. |
+| `GEMINI_API_KEY` | Habilita las respuestas con IA del asistente y los borradores de la mesa. De un proyecto de Google Cloud con facturación activa (ver «La IA: Gemini, de Google»). Sin ella funciona en modo básico. |
+| `GEMINI_MODEL` | Modelo de Gemini. Por defecto `gemini-3.5-flash-lite`. |
 | `DATABASE_PATH` | Ruta del archivo SQLite. Por defecto `data/distrisel.db`. |
 | `NEXT_PUBLIC_SITE_URL` | Dirección pública del sitio, para las direcciones absolutas del sitemap, el `robots.txt` y la tarjeta de los enlaces. En Render se deduce sola. |
 | `delegado_datos`, `alojamiento_datos` | No son variables: se escriben en Ajustes, y la política de datos los muestra. |
@@ -2391,13 +2498,13 @@ npm run setup:demo
 npm run build && PORT=3100 npm start
 ```
 
-**1530 comprobaciones en veintisiete recorridos.** Los que no dicen otra cosa usan el
+**1586 comprobaciones en veintisiete recorridos.** Los que no dicen otra cosa usan el
 servidor del puerto 3100 con la base de demostración recién sembrada (`npm run db:reset`
 con el servidor **parado**: con él en marcha sigue escribiendo en el archivo viejo).
 
 | Recorrido | Qué cubre |
 | --- | --- |
-| `node scripts/prueba-portada.mjs` | la llegada, el botón de llamar, los equipos y sus fotografías (45) |
+| `node scripts/prueba-portada.mjs` | la llegada, el botón de llamar, los equipos, las imágenes del sitio desde administración y el menú del administrador en la mesa de ayuda (74) |
 | `node scripts/prueba-difusion.mjs` | robots.txt, mapa del sitio, canónicas, tarjeta de enlaces, datos estructurados (71) |
 | `node scripts/prueba-negocio.mjs` | ventas y analítica del negocio, las cifras del portal como atajos (43) |
 | `node scripts/prueba-analitica.mjs` | analítica de audiencia (24) |
@@ -2412,17 +2519,17 @@ con el servidor **parado**: con él en marcha sigue escribiendo en el archivo vi
 | `node scripts/prueba-catalogo.mjs` | el catálogo revisado, las hojas de seguridad, una base vieja que se pone al día (58) |
 | `node scripts/prueba-arranque.mjs` | la base de lanzamiento sin ninguna cuenta ni nada de muestra, el arranque del contenedor que no crea cuentas, el primer administrador desde la consola, y los equipos recordados que dejan de valer; con su propio servidor en el 3101 (27) |
 | `node scripts/prueba-integraciones.mjs` | la bandeja hacia Listo Soft, con un Listo Soft falso; los reintentos espaciados y el reintento al volver (38) |
-| `node scripts/prueba-asistente.mjs` | las barreras del asistente, con una API de Anthropic falsa; si la API cae, contestan las preguntas frecuentes (45) |
+| `node scripts/prueba-asistente.mjs` | las barreras del asistente y el cliente de Gemini, con una API de Gemini falsa que exige lo que la de verdad (clave en cabecera, firma de razonamiento, no terminar con el modelo); si la API cae o se niega, contestan las preguntas frecuentes o una negativa amable (60) |
 | `node scripts/prueba-whatsapp.mjs` | WhatsApp de punta a punta: apagado no existe; palabra y firma sobre los bytes; sin duplicados de mensajes ni de contactos; la bandeja y unir a la cuenta; responder y los estados en cualquier orden; reintentos, lo incierto que no se reenvía y cómo se resuelve; notas internas, precios, ventana, baja y modo de prueba; estado del sistema y prueba de conexión; el aviso que cae a correo; conservación; ningún secreto en pantalla ni en el registro; con su propio servidor en el 3108 y un Meta falso en el 3992 (61) |
 | `node scripts/prueba-estado.mjs` | «Estado del sistema»: quién lo ve, los cuatro estados, destinatarios y preferencias, el aviso de prueba, un servicio que empeora, cae y se recupera, la espera, el correo caído que avisa por WhatsApp, el tope por hora, el vigía, la poda, el menú que no cabe; con su propio servidor en el 3107 y un correo y un WhatsApp falsos en el 3993 (64) |
 | `node scripts/prueba-codigos.mjs` | los códigos automáticos de los enlaces, con proveedores falsos (73) |
 | `node scripts/prueba-mesa.mjs` | la mesa de ayuda, con un WhatsApp y una API falsos, con los nombres nuevos de la configuración (72) |
 | `node scripts/prueba-retencion.mjs` | fechas, importes, estados y borrado, sin servidor (71) |
 | `node scripts/prueba-cripto.mjs` | TOTP, QR, sesión, contraseñas (y su límite de 72 bytes), sin servidor (49) |
-| `node scripts/prueba-respaldos.mjs` | copias de seguridad: en caliente con el WAL, permisos, sin temporales sueltos, copia rota, restaurar, podar, el servicio diario, sin servidor (17) |
+| `node scripts/prueba-respaldos.mjs` | copias de seguridad: en caliente con el WAL, permisos, sin temporales sueltos, copia rota, restaurar, podar, el servicio diario —también si arranca antes de que exista la base—, sin servidor (18) |
 | `node scripts/prueba-produccion.mjs` | lo que ve el navegador en producción: ningún archivo interno por su dirección, sin mapas de fuentes ni secretos en lo que se descarga, errores sin detalles, cookies y almacenamiento, llaves para el dominio configurado; con su propio servidor en el 3106 (13) |
 | `bash scripts/prueba-pila.sh` | la pila de producción en Docker (`docker compose -f docker-compose.produccion.yml build` antes): HTTPS y redirecciones de Caddy, salud, el primer administrador desde el contenedor, entrar por https, copias y restauración, el vigía y la vigilancia, persistencia; con su propio proyecto y entorno, y los puertos 80 y 443 libres —no en el servidor de producción— (23) |
-| `node demo/build.mjs && node demo/prueba.mjs` | la demostración de un solo archivo, también a 390 y 320 px (255) — solo en el repositorio de desarrollo |
+| `node demo/build.mjs && node demo/prueba.mjs` | la demostración de un solo archivo, también a 390 y 320 px (266) — solo en el repositorio de desarrollo |
 | `node demo/build.mjs --limpia && node demo/prueba-limpia.mjs` | la demostración limpia (15) — ídem |
 
 Los que levantan su propio servidor (arranque, integraciones, asistente, códigos, mesa,
@@ -2477,13 +2584,23 @@ se mide el tiempo de lectura, que se clasifica bien la procedencia y el
 dispositivo, que las páginas privadas no se miden y que un empleado no puede
 abrir el panel.
 
-La portada tiene el suyo (`node scripts/prueba-portada.mjs`, 45 comprobaciones):
+La portada tiene el suyo (`node scripts/prueba-portada.mjs`, 74 comprobaciones):
 lleva la franja a distintos puntos de su recorrido por la ventana y comprueba
 que el camión avanza en cada tramo, que al llegar al final está estacionado, que
 al subir retrocede y que con movimiento reducido aparece ya aparcado. Comprueba además que el botón de llamar y los teléfonos de contacto
 marcan el número que está en los ajustes, no uno escrito en la plantilla, y que
 cada tarjeta de equipo lleva a un producto publicado —la caldera, al Fuel Oil,
-que es lo que responde el asistente—.
+que es lo que responde el asistente—. Y las imágenes del sitio de punta a punta: las
+cuatro carpetas, una tarjeta por producto, filtrar y buscar sin tildes, subir una
+fotografía y encontrarla en la base recortada a su medida (16:9 los equipos, 1200×450
+sectores y productos), el nombre del archivo como primer nombre, ponerle nombre y
+descripción y que la portada use la descripción como texto alternativo, que cambiar la
+foto conserve el nombre —eso destapó que al principio lo pisaba con el del archivo—, que
+la fotografía de un sector, de un producto (catálogo y ficha) y de la franja de la
+portada sustituyan a sus dibujos, que quitarlas los devuelva, que la dirección de antes
+siga sirviendo, y que un empleado no entre. Antes de todo eso, que un administrador que
+entra en la mesa de ayuda conserve su menú —con «Tickets» marcado aunque su enlace
+lleve un filtro— y que el de un empleado no tenga nada de administración.
 
 Lo que solo se ve desde fuera —el `robots.txt`, el mapa del sitio, las direcciones
 canónicas y la tarjeta de los enlaces— tiene el suyo (`node scripts/prueba-difusion.mjs`,
@@ -2520,7 +2637,7 @@ detecta diciendo cuál, que borrar una del medio también, y que un sello rehech
 clave no cuadra. En `prueba-cripto.mjs`: el tipo de imagen por sus bytes, https hacia
 fuera, y los destinos tras entrar.
 
-El asistente tiene el suyo (`node scripts/prueba-asistente.mjs`, 42 comprobaciones). Sin
+El asistente tiene el suyo (`node scripts/prueba-asistente.mjs`, 60 comprobaciones). Sin
 servidor, contra un corpus: que catorce preguntas del negocio pasan, catorce ajenas y trece
 intentos de inyección se reconocen, y lo dudoso queda para el clasificador; que ocho formas
 de pedir ser cliente se reconocen y nueve consultas parecidas —«ya soy cliente», «no puedo
@@ -2542,8 +2659,20 @@ creando el ticket con la transcripción de la base, pero un segundo ticket o uno
 fuera de formato no. Y que la invitación a hacerse cliente se añade una vez a lo que escribe
 el modelo, pero no a un cliente que ya entró ni con las solicitudes de cuenta cerradas.
 
+Del cliente de Gemini, sin red: que sin clave no hay configuración, que el modelo por omisión
+es `gemini-3.5-flash-lite` y un nombre raro no entra en la dirección, que dos turnos seguidos
+de la persona se juntan, que el razonamiento no se enseña nunca, que una llamada a la
+función se guarda con su firma y en orden, y que una negativa de los filtros se distingue de
+quedarse sin salida. Contra la API falsa, que exige lo que la de Google: que la clave va en
+la cabecera y nunca en la dirección, que se usa el modelo por omisión, con razonamiento bajo
+y la herramienta declarada, que el clasificador pide salida estructurada, que tras crear el
+ticket se devuelve la llamada con su firma y el resultado en un turno de la persona, y que
+una negativa de Google y una respuesta vacía tienen su salida. Cada una se vio fallar con el
+error puesto (la firma que no se devuelve, la clave en la dirección, otro modelo, la negativa
+sin reconocer, la respuesta vacía sin respaldo, los turnos sin juntar).
+
 La mesa de ayuda tiene el suyo (`node scripts/prueba-mesa.mjs`, 72 comprobaciones), con su
-propio servidor en el 3105, un WhatsApp de Meta de mentira en el 3995 y una API de Anthropic
+propio servidor en el 3105, un WhatsApp de Meta de mentira en el 3995 y una API de Gemini
 de mentira en el 3994 que anotan lo que reciben. Sin servidor: que una consulta encuentra su
 predefinida y otra no recibe nada por llenar el hueco; que la respuesta de otro cliente
 pierde su nombre, su empresa, su correo, su teléfono y su caso; que el caso para la IA va sin
@@ -2734,7 +2863,7 @@ base vieja no pise lo editado, el grupo «Otros productos», el vocabulario nuev
 direcciones viejas.
 
 La demostración de un solo archivo tiene su propio recorrido —`node demo/prueba.mjs`,
-246 comprobaciones— que además reproduce el envoltorio del sitio donde se
+266 comprobaciones— que además reproduce el envoltorio del sitio donde se
 publica y verifica el color de fondo en tema claro y oscuro, y que cada cifra del portal
 lleva a una lista que suma lo mismo, que sus 64 campos de texto tienen un solo formato y
 cambian al pasar por encima, y que se entra también con nombre de usuario. Comprueba las dos tarjetas de los sectores
@@ -2745,8 +2874,14 @@ sus colores, la sugerencia con el nombre de este cliente y sin el del otro, que 
 envía nada, WhatsApp abierto en el teléfono y registrado, la predefinida que cuenta su uso,
 el aviso al cliente, la campana con su cifra que lleva a una lista que suma lo mismo, el
 WhatsApp simulado, la cabecera y el panel de avisos en un teléfono de 390 y de 320 px, el
-formulario de contacto convertido en ticket y que ninguna
-ilustración de los equipos se sale de su marco. Incluye el segundo factor
+formulario de contacto convertido en ticket, que ninguna
+ilustración de los equipos se sale de su marco y que van cuatro por fila en el escritorio
+—la clase de su rejilla no tenía regla y salían una debajo de otra a todo lo ancho—. Y las
+imágenes del sitio: las mismas
+carpetas que la plataforma, subir una fotografía con el nombre del archivo, ponerle nombre
+y descripción, la del producto en el catálogo, que «Fotos de equipos» lleve a su carpeta,
+que quitar devuelva el dibujo y que un navegador que guardó la demostración con las fotos
+de antes las conserve. Incluye el segundo factor
 —el QR, el enrolamiento, el código gastado, los de respaldo—, el cambio de contraseña con
 sus cuatro reglas, el plazo con su banda, el restablecimiento desde administración, y la
 caducidad por inactividad, envejeciendo la marca de actividad en lugar de esperar media hora.
@@ -2883,9 +3018,15 @@ tickets a su nombre —se los llevaría por delante— y propone suspenderla en 
   plantilla de «utilidad» con tres variables y poner su nombre en
   `META_WHATSAPP_PLANTILLA_ALERTA` (o su Content SID en `TWILIO_WHATSAPP_ALERTA_CONTENT_SID`).
   Sin destinatarios, los incidentes solo se ven en la pantalla y en la campana.
+- **La clave de Gemini** (`GEMINI_API_KEY`), si se quiere el asistente con IA: créela en
+  Google AI Studio dentro de un proyecto de Google Cloud **con facturación activa** —en el
+  nivel gratuito Google puede usar las conversaciones para mejorar sus productos— y pruebe
+  el asistente con ella antes de publicar: aquí solo se probó contra una API falsa que imita
+  a la de Google. En «Estado del sistema», el asistente con IA debe pasar a «operativo» tras
+  la primera respuesta.
 - **Los borradores con IA de la mesa de ayuda** están apagados. Antes de activarlos,
   confirmar con el asesor de protección de datos que la transferencia —el texto del ticket,
-  sin nombres ni datos de contacto, a Anthropic en Estados Unidos— tiene base legal sin el
+  sin nombres ni datos de contacto, a Google en Estados Unidos— tiene base legal sin el
   consentimiento expreso que sí pide el asistente. Las respuestas sugeridas a partir de casos
   anteriores no envían nada fuera y funcionan siempre.
 - Los datos técnicos de los productos son referenciales y deben validarse contra las
@@ -2896,8 +3037,9 @@ tickets a su nombre —se los llevaría por delante— y propone suspenderla en 
   la Ecopaís; y los textos de los productos nuevos, escritos solo con lo que dicen
   sus hojas de seguridad. Y **conseguir la hoja de seguridad del Fuel Oil**, que EP
   PETROECUADOR no publica en línea (ver «Las hojas de seguridad»).
-- **Fotografías de los equipos**: la portada funciona con ilustraciones, pero con
-  fotografías gana mucho. Ver «Las fotografías de los equipos». Si se generan con
+- **Fotografías**: el sitio funciona con ilustraciones, pero con fotografías gana
+  mucho —los equipos, los sectores, los productos—. Se cambian desde «Imágenes del
+  sitio», de una en una (ver «Imágenes del sitio»). Si se generan con
   una herramienta de imagen, valen para enseñar la plataforma; para el sitio
   definitivo lo que convence es la operación propia —un autotanque de Distrisel
   descargando en planta—, porque una imagen generada muestra un equipo que la
@@ -2986,6 +3128,11 @@ Guayaquil; las 3 por defecto), y guarda las `RESPALDO_DIAS` más recientes (14).
 en caliente, sin parar nada, con la copia de SQLite —no copiando el archivo, que con la
 plataforma escribiendo podría salir a medias—, se comprueban con `integrity_check`, se
 comprimen y quedan legibles solo por su dueño.
+
+Mira cada diez minutos si toca la diaria, y cada cinco segundos mientras la base todavía
+no existe: en una instalación nueva, la plataforma la crea mientras este servicio ya está
+arrancando, y si su primera vuelta llegaba antes, la primera copia esperaba diez minutos.
+Lo destapó la prueba de la pila, que le da un minuto.
 
 ```bash
 P="docker compose -f docker-compose.produccion.yml"

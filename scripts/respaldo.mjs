@@ -37,6 +37,9 @@ const RUTA_BASE = path.resolve(process.env.DATABASE_PATH || process.env.DB || "d
 const DIR = path.resolve(process.env.RESPALDOS_DIR || "respaldos");
 const HORA = enteroEntre(process.env.RESPALDO_HORA, 0, 23, 3);
 const DIAS = enteroEntre(process.env.RESPALDO_DIAS, 1, 365, 14);
+/** Cada cuánto mira el servicio si toca la diaria, y cada cuánto si la base aún no existe. */
+const ESPERA = 10 * 60 * 1000;
+const ESPERA_SIN_BASE = 5 * 1000;
 
 function enteroEntre(valor, min, max, defecto) {
   const n = Number(valor);
@@ -166,7 +169,11 @@ async function vigilar() {
       // Un fallo no para el servicio: se reintenta en la próxima vuelta y queda en el registro.
       console.error(`${new Date().toISOString()} no se pudo hacer la copia: ${e.message}`);
     }
-    await new Promise((r) => setTimeout(r, 10 * 60 * 1000));
+    // Sin base todavía, se vuelve a mirar enseguida. En una instalación nueva el
+    // contenedor de la plataforma crea la base mientras este ya arranca; si la
+    // primera vuelta llegaba antes, la diaria esperaba diez minutos (así lo vio la
+    // prueba de la pila, que espera un minuto).
+    await new Promise((r) => setTimeout(r, existsSync(RUTA_BASE) ? ESPERA : ESPERA_SIN_BASE));
   }
 }
 

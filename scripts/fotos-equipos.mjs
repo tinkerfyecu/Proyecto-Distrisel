@@ -14,7 +14,7 @@
  * servidor.
  *
  * Este comando es para cargar varias de golpe. Una a una se cambian mejor desde
- * `/admin/equipos`, sin tocar el repositorio.
+ * `/admin/imagenes` (carpeta «Equipos que abastecemos»), sin tocar el repositorio.
  *
  * El recorte es «cubrir»: se llena el marco y se recorta lo que sobra, centrado.
  * Si una foto importante queda mal encuadrada, recórtela usted antes.

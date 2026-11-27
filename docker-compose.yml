@@ -26,8 +26,8 @@ services:
       # (solo para probar: en producción va en el .env del servidor).
       SESSION_SECRET: ${SESSION_SECRET:-}
       # Opcional: habilita las respuestas generadas del asistente virtual.
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
-      ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-}
       # El correo de los avisos (forma de Resend). Sin la clave y el remitente,
       # los correos esperan en la bandeja y salen cuando se configuran.

@@ -125,42 +125,94 @@ const abrio = await p.waitForURL("**/productos/fuel-oil", { timeout: 5000 }).the
 ok(abrio, `al pulsarla se abre la ficha (${p.url()})`);
 ok((await p.locator("h1").innerText()).includes(fuel.name), "que es la del producto anunciado");
 
-/* ------------------------------ cambiar las fotos desde administración --- */
-// El recorrido completo: subir, verlo en la portada, quitar y que vuelva el
-// dibujo. Es lo que hace un administrador, no lo que hace el script.
-console.log("\nCambiar las fotografías desde administración");
+/* ------------------------------ las imágenes del sitio, desde administración --- */
+// El recorrido completo: subir, verlo en el sitio, ponerle nombre, quitar y que
+// vuelva el dibujo. Es lo que hace un administrador, no lo que hace el script.
+console.log("\nLas imágenes del sitio, desde administración");
 
 const ctxAdmin = await navegador.newContext({ viewport: { width: 1280, height: 950 } });
 const a = await ctxAdmin.newPage();
 await entrarAlPortal(a, BASE, "admin@distrisel.com.ec", "Admin2026!");
 await a.waitForTimeout(1000);
-await a.goto(BASE + "/admin/equipos", { waitUntil: "load" });
-ok((await a.locator("h1").innerText()).includes("Fotografías"), "la pantalla existe");
+
+// Un administrador que entra en la mesa de ayuda sigue en su panel: antes la
+// plantilla de /portal pintaba el menú de un empleado y perdía Usuarios, Ajustes…
+await a.goto(BASE + "/portal/tickets?filtro=sin-asignar", { waitUntil: "load" });
+const menuAdmin = a.locator("aside").first();
+const enlacesAdmin = await menuAdmin.locator("nav a").evaluateAll((as) => as.map((x) => x.getAttribute("href")));
+ok(["/admin/usuarios", "/admin/ajustes", "/admin/estado", "/admin/imagenes"].every((h) => enlacesAdmin.includes(h)),
+   "en la mesa de ayuda, el administrador conserva su menú (Usuarios, Ajustes, Estado, Imágenes)");
+ok((await menuAdmin.locator("nav").getAttribute("aria-label")) === "Administración", "y su nombre: Administración");
+ok((await menuAdmin.locator('a[aria-current="page"]').allInnerTexts()).some((t) => t.startsWith("Tickets")),
+   "con «Tickets» marcado, aunque su enlace lleve un filtro");
+ok(await menuAdmin.locator("[data-grupo-menu]").count() >= 5, "el menú va por grupos");
+await a.goto(BASE + "/admin/usuarios", { waitUntil: "load" });
+const enlacesEnAdmin = await a.locator("aside").first().locator("nav a").evaluateAll((as) => as.map((x) => x.getAttribute("href")));
+ok(JSON.stringify(enlacesEnAdmin) === JSON.stringify(enlacesAdmin), "el mismo menú en /admin y en /portal");
+
+await a.goto(BASE + "/admin/imagenes", { waitUntil: "load" });
+ok((await a.locator("h1").innerText()).includes("Imágenes del sitio"), "la pantalla existe");
+const carpetas = await a.locator("[data-carpeta]").evaluateAll((s) => s.map((x) => x.dataset.carpeta));
+ok(JSON.stringify(carpetas) === JSON.stringify(["portada", "sectores", "equipos", "productos"]),
+   `ordenadas en carpetas por dónde se ven (${carpetas.join(", ")})`);
+const productosActivos = db.prepare("SELECT COUNT(*) n FROM products").get().n;
+ok(await a.locator("[data-carpeta=productos] [data-hueco]").count() === productosActivos,
+   `una imagen por producto del catálogo (${productosActivos})`);
+ok(await a.locator("[data-carpeta=sectores] [data-hueco]").count() === 2, "una por sector");
+// Sin fotografía, la tarjeta enseña el dibujo que se ve hoy: así se sabe cuál es cuál.
+ok(await a.locator('[data-hueco="sector-naviero"] svg[role="img"]').count() === 1 &&
+   await a.locator('[data-hueco="sector-naviero"] [data-tipo-imagen="dibujo"]').count() === 1,
+   "sin fotografía, cada una muestra su dibujo y lo dice");
+
+// Filtrar: por carpeta y buscando.
+await a.click('[data-boton-carpeta="sectores"]');
+ok(await a.locator("[data-carpeta]").count() === 1 && await a.locator("[data-carpeta=sectores]").count() === 1,
+   "al elegir una carpeta solo se ve esa");
+await a.click('[data-boton-carpeta="todas"]');
+await a.fill("[data-buscar-imagen]", "naviero");
+const halladas = await a.locator("[data-hueco]").evaluateAll((t) => t.map((x) => x.dataset.hueco));
+ok(halladas.includes("sector-naviero") && halladas.includes("naviero") && !halladas.includes("caldera"),
+   `y buscando por nombre (${halladas.join(", ")})`);
+await a.fill("[data-buscar-imagen]", "");
 
 // «industrial» viene sin fotografía, así que sirve para ver el antes y el después.
 const CLAVE = "industrial";
 const antes = db.prepare("SELECT COUNT(*) n FROM equipment_photos WHERE key = ?").get(CLAVE).n;
 ok(antes === 0, "el equipo de prueba empieza sin fotografía");
 
-await a.setInputFiles(`input[type=file][data-equipo="${CLAVE}"]`, "seed/equipos/caldera.jpg");
-await a.waitForSelector("text=La fotografía se guardó", { timeout: 15000 });
-ok(true, "administración acepta la imagen y avisa");
+await a.setInputFiles(`input[type=file][data-imagen="${CLAVE}"]`, "seed/equipos/caldera.jpg");
+await a.waitForSelector(`[data-hueco="${CLAVE}"] [role=status]`, { timeout: 15000 });
+ok((await a.locator(`[data-hueco="${CLAVE}"] [role=status]`).innerText()).includes("se guardó"),
+   "administración acepta la imagen y avisa en su tarjeta");
 
-const guardada = db.prepare("SELECT mime, length(bytes) n, updated_by FROM equipment_photos WHERE key = ?").get(CLAVE);
+const guardada = db.prepare("SELECT mime, length(bytes) n, updated_by, etiqueta FROM equipment_photos WHERE key = ?").get(CLAVE);
 ok(Boolean(guardada), "queda guardada en la base");
 ok(guardada.mime === "image/jpeg", `se guarda como JPEG (${guardada?.mime})`);
 ok(guardada.n > 10000 && guardada.n < 2 * 1024 * 1024,
    `con un peso razonable (${Math.round(guardada.n / 1024)} KB)`);
 ok(guardada.updated_by.length > 0, `y anotado quién la cambió (${guardada?.updated_by})`);
+ok(guardada.etiqueta === "caldera", `con el nombre del archivo como primer nombre propio («${guardada?.etiqueta}»)`);
+
+// La dirección de la primera imagen dentro de algo, o null si no hay ninguna: con
+// `getAttribute` a secas, una imagen que falta se queda esperando y rompe el
+// recorrido en vez de contar como fallo.
+const srcDe = async (loc) => ((await loc.locator("img").count()) ? loc.locator("img").first().getAttribute("src") : null);
 
 // El navegador recorta antes de subir: lo que llega ya tiene la medida de la tarjeta.
-const medida = await a.evaluate(async (url) => {
+const medir = (url) => a.evaluate(async (u) => {
   const img = new Image();
-  img.src = url;
+  img.src = u;
   await img.decode();
   return { w: img.naturalWidth, h: img.naturalHeight };
-}, `${BASE}/equipos/${CLAVE}?v=${Date.now()}`);
+}, url);
+const medida = await medir(`${BASE}/imagenes/${CLAVE}?v=${Date.now()}`);
 ok(medida.w === 1200 && medida.h === 675, `recortada a la medida de la tarjeta (${medida.w}×${medida.h})`);
+// La dirección de antes sigue sirviendo lo mismo: hay páginas en cachés que la usan.
+const vieja = await a.request.get(`${BASE}/equipos/${CLAVE}`);
+ok(vieja.status() === 200 && (await vieja.body()).length === guardada.n, "y la dirección de antes (/equipos/…) sigue sirviéndola");
+ok((await a.request.get(`${BASE}/imagenes/no-existe`)).status() === 404 &&
+   (await a.request.get(`${BASE}/imagenes/..%2Fpackage.json`)).status() === 404,
+   "una clave que no existe, o que no tiene forma de clave, da 404");
 
 // Y se ve en la portada, sin recompilar nada.
 await p.goto(BASE + "/", { waitUntil: "load" });
@@ -168,34 +220,118 @@ await p.goto(BASE + "/", { waitUntil: "load" });
 // enlaza ahí y también dice «Sector industrial» (es su sector).
 const tarjetaSinFoto = p.locator(`a[href="/productos/fuel-oil"]:has(h3:text-is("Sector industrial"))`);
 ok(await tarjetaSinFoto.locator("img").count() === 1, "la portada ya la muestra");
-const src = await tarjetaSinFoto.locator("img").getAttribute("src");
-ok((src || "").startsWith(`/equipos/${CLAVE}?v=`),
+const src = await srcDe(tarjetaSinFoto);
+ok((src || "").startsWith(`/imagenes/${CLAVE}?v=`),
    "la dirección lleva la fecha del cambio, para que no se vea la anterior");
+ok(await tarjetaSinFoto.locator("img").count() === 1 &&
+   (await tarjetaSinFoto.locator("img").getAttribute("alt")) === "", "sin descripción, decorativa");
 
 const registro = db.prepare(
-  "SELECT action FROM audit_log WHERE entity = 'equipo' AND entity_id = ? ORDER BY id DESC").all(CLAVE);
-ok(registro[0]?.action === "equipo.foto.actualizada", "queda en la bitácora");
+  "SELECT action FROM audit_log WHERE entity = 'imagen' AND entity_id = ? ORDER BY id DESC").all(CLAVE);
+ok(registro[0]?.action === "imagen.actualizada", "queda en la bitácora");
 
-// Quitarla devuelve la ilustración.
-await a.goto(BASE + "/admin/equipos", { waitUntil: "load" });
-const tarjetaAdmin = a.locator(".card", { hasText: "Sector industrial" });
-await tarjetaAdmin.getByRole("button", { name: "Quitar" }).click();
-await a.waitForTimeout(1200);
-ok(db.prepare("SELECT COUNT(*) n FROM equipment_photos WHERE key = ?").get(CLAVE).n === 0,
-   "quitarla la borra de la base");
+// Nombre y descripción: el nombre se ve en administración, la descripción la lee
+// el lector de pantalla en la portada.
+await a.goto(BASE + "/admin/imagenes", { waitUntil: "load" });
+await a.locator(`[data-hueco="${CLAVE}"] [data-editar-imagen]`).click();
+const formDatos = a.locator(`[data-datos-imagen="${CLAVE}"]`);
+await formDatos.locator('input[name="etiqueta"]').fill("Horno de la planta de Durán");
+await formDatos.locator('textarea[name="descripcion"]').fill("Horno de proceso de una planta industrial abastecido por Distrisel");
+await formDatos.getByRole("button", { name: "Guardar" }).click();
+await a.waitForSelector(`[data-hueco="${CLAVE}"] [role=status]:has-text("Nombre y descripción")`, { timeout: 10000 });
+ok((await a.locator(`[data-hueco="${CLAVE}"] [data-etiqueta-imagen]`).innerText()).includes("Horno de la planta de Durán"),
+   "el nombre propio se ve en su tarjeta");
+const conDatos = db.prepare("SELECT etiqueta, descripcion, updated_at FROM equipment_photos WHERE key = ?").get(CLAVE);
+ok(conDatos.etiqueta === "Horno de la planta de Durán" && conDatos.descripcion.startsWith("Horno de proceso"),
+   "nombre y descripción quedan en la base");
+await a.fill("[data-buscar-imagen]", "duran");
+ok(await a.locator(`[data-hueco="${CLAVE}"]`).count() === 1 && await a.locator("[data-hueco]").count() === 1,
+   "y se encuentra buscando por su nombre, sin tildes");
+await a.fill("[data-buscar-imagen]", "");
+await p.goto(BASE + "/", { waitUntil: "load" });
+ok(await tarjetaSinFoto.locator("img").count() === 1 &&
+   ((await tarjetaSinFoto.locator("img").getAttribute("alt")) || "").startsWith("Horno de proceso"),
+   "la portada usa la descripción como texto alternativo");
+
+// Cambiar la fotografía conserva el nombre que ya tenía.
+await a.setInputFiles(`input[type=file][data-imagen="${CLAVE}"]`, "seed/equipos/naviero.jpg");
+await a.waitForSelector(`[data-hueco="${CLAVE}"] [role=status]:has-text("se guardó")`, { timeout: 15000 });
+ok(db.prepare("SELECT etiqueta FROM equipment_photos WHERE key = ?").get(CLAVE).etiqueta === "Horno de la planta de Durán",
+   "al cambiar la fotografía, el nombre se conserva");
+
+// Un sector y un producto: los dibujos que antes no se podían cambiar.
+const sectorNav = "sector-naviero";
+await a.setInputFiles(`input[type=file][data-imagen="${sectorNav}"]`, "seed/equipos/naviero.jpg");
+await a.waitForSelector(`[data-hueco="${sectorNav}"] [role=status]`, { timeout: 15000 });
+const prod = db.prepare("SELECT id, slug, name FROM products WHERE slug = 'diesel-2-nacional'").get();
+const claveProd = `producto-${prod.id}`;
+await a.setInputFiles(`input[type=file][data-imagen="${claveProd}"]`, "seed/equipos/pesquero.jpg");
+await a.waitForSelector(`[data-hueco="${claveProd}"] [role=status]`, { timeout: 15000 });
+const mSector = await medir(`${BASE}/imagenes/${sectorNav}?v=1`);
+const mProd = await medir(`${BASE}/imagenes/${claveProd}?v=1`);
+ok(mSector.w === 1200 && mSector.h === 450 && mProd.w === 1200 && mProd.h === 450,
+   `sectores y productos se recortan a su propia medida (${mSector.w}×${mSector.h}, ${mProd.w}×${mProd.h})`);
+
+await p.goto(BASE + "/", { waitUntil: "load" });
+const tarjetaSector = p.locator('[data-sector-portada="naviero"]');
+ok(((await srcDe(tarjetaSector)) || "").startsWith(`/imagenes/${sectorNav}?v=`) &&
+   await tarjetaSector.locator('svg[role="img"]').count() === 0,
+   "la tarjeta del sector naviero muestra la fotografía en vez del barco");
+ok(await p.locator('[data-sector-portada="industrial"] svg[role="img"]').count() === 1,
+   "y la del industrial sigue con su dibujo");
+
+await p.goto(BASE + "/productos", { waitUntil: "load" });
+const enCatalogo = p.locator(`[data-imagen-hueco="${claveProd}"]`);
+ok(((await srcDe(enCatalogo)) || "").startsWith(`/imagenes/${claveProd}?v=`),
+   `el catálogo muestra la fotografía de ${prod.name}`);
+await p.goto(BASE + `/productos/${prod.slug}`, { waitUntil: "load" });
+ok(((await srcDe(p.locator(`[data-imagen-hueco="${claveProd}"]`))) || "").startsWith(`/imagenes/${claveProd}?v=`),
+   "y la cabecera de su ficha, la misma");
+
+// La franja de la portada: con fotografía, la animación deja su sitio.
+await a.setInputFiles(`input[type=file][data-imagen="portada-llegada"]`, "seed/equipos/naviero.jpg");
+await a.waitForSelector(`[data-hueco="portada-llegada"] [role=status]`, { timeout: 15000 });
+await p.goto(BASE + "/", { waitUntil: "load" });
+ok(await p.locator('[data-imagen-hueco="portada-llegada"] img').count() === 1 && await p.locator(ESCENA).count() === 0,
+   "la franja de la portada admite fotografía en lugar del autotanque");
+
+// Quitarla devuelve la ilustración, en todas.
+for (const clave of [CLAVE, sectorNav, claveProd, "portada-llegada"]) {
+  const tarjeta = a.locator(`[data-hueco="${clave}"]`);
+  await tarjeta.getByRole("button", { name: "Quitar" }).click();
+  await tarjeta.getByRole("button", { name: "Sí, quitarla" }).click();
+  await a.waitForSelector(`[data-hueco="${clave}"] [data-tipo-imagen="dibujo"]`, { timeout: 10000 });
+}
+ok(db.prepare(`SELECT COUNT(*) n FROM equipment_photos WHERE key IN (?, ?, ?, ?)`).get(CLAVE, sectorNav, claveProd, "portada-llegada").n === 0,
+   "quitarlas las borra de la base");
+ok(db.prepare("SELECT COUNT(*) n FROM audit_log WHERE action = 'imagen.retirada' AND entity_id IN (?, ?, ?, ?)")
+     .get(CLAVE, sectorNav, claveProd, "portada-llegada").n === 4, "y cada retirada queda en la bitácora");
 
 await p.goto(BASE + "/", { waitUntil: "load" });
 ok(await tarjetaSinFoto.locator("img").count() === 0 &&
-   await tarjetaSinFoto.locator("svg[role='img']").count() === 1,
-   "y la portada vuelve a su ilustración");
+   await tarjetaSinFoto.locator("svg[role='img']").count() === 1 &&
+   await tarjetaSector.locator('svg[role="img"]').count() === 1 &&
+   await p.locator(ESCENA).count() === 1,
+   "y la portada vuelve a sus dibujos, autotanque incluido");
 
-// Un empleado no cambia las fotografías del sitio.
+// La dirección de antes lleva a la carpeta de los equipos.
+await a.goto(BASE + "/admin/equipos", { waitUntil: "load" });
+ok(a.url().endsWith("/admin/imagenes?carpeta=equipos") &&
+   await a.locator("[data-carpeta]").count() === 1 && await a.locator("[data-carpeta=equipos]").count() === 1,
+   "«Fotos de equipos» lleva a su carpeta");
+
+// Un empleado no cambia las imágenes del sitio, y su menú no tiene administración.
 const ctxEmpleado = await navegador.newContext();
 const e = await ctxEmpleado.newPage();
 await entrarAlPortal(e, BASE, "soporte@distrisel.com.ec", "Soporte2026!");
 await e.waitForTimeout(900);
-await e.goto(BASE + "/admin/equipos", { waitUntil: "load" });
-ok(!e.url().includes("/admin/equipos"), `un empleado no entra (${e.url().replace(BASE, "")})`);
+await e.goto(BASE + "/portal/tickets", { waitUntil: "load" });
+const enlacesEmpleado = await e.locator("aside").first().locator("nav a").evaluateAll((as) => as.map((x) => x.getAttribute("href")));
+ok(enlacesEmpleado.length > 0 && !enlacesEmpleado.some((h) => h.startsWith("/admin")) &&
+   (await e.locator("aside nav").first().getAttribute("aria-label")) === "Portal interno",
+   "el menú de un empleado sigue siendo el del portal, sin administración");
+await e.goto(BASE + "/admin/imagenes", { waitUntil: "load" });
+ok(!e.url().includes("/admin/imagenes"), `un empleado no entra (${e.url().replace(BASE, "")})`);
 await ctxEmpleado.close();
 await ctxAdmin.close();
 

@@ -212,17 +212,23 @@ CREATE TABLE IF NOT EXISTS settings (
   value TEXT NOT NULL
 );
 
--- ------------------------------------------- fotografías de los equipos --
+-- ----------------------------------------------- imágenes del sitio --
 -- Viven en la base y no en el disco por dos razones: de la carpeta public solo
 -- se publica lo que había al compilar, así que una foto subida después no se
 -- vería; y aquí viajan con el volumen de datos, de modo que sobreviven a un
--- despliegue igual que los pedidos. La clave es la del equipo en la portada.
+-- despliegue igual que los pedidos. La clave es la del hueco que sustituye
+-- (src/lib/imagenes.ts): la del equipo, sector-industrial, producto-7... La
+-- tabla conserva el nombre de cuando solo guardaba los equipos de la portada.
+-- La etiqueta solo se ve en administración; la descripción es el texto
+-- alternativo que leen los lectores de pantalla.
 CREATE TABLE IF NOT EXISTS equipment_photos (
-  key        TEXT    PRIMARY KEY,
-  mime       TEXT    NOT NULL DEFAULT 'image/jpeg',
-  bytes      BLOB    NOT NULL,
-  updated_at TEXT    NOT NULL DEFAULT (datetime('now')),
-  updated_by TEXT    NOT NULL DEFAULT 'sistema'
+  key         TEXT    PRIMARY KEY,
+  mime        TEXT    NOT NULL DEFAULT 'image/jpeg',
+  bytes       BLOB    NOT NULL,
+  updated_at  TEXT    NOT NULL DEFAULT (datetime('now')),
+  updated_by  TEXT    NOT NULL DEFAULT 'sistema',
+  etiqueta    TEXT,
+  descripcion TEXT
 );
 
 -- --------------------------------------------------- segundo factor (TOTP) --
@@ -848,6 +854,10 @@ const COLUMNAS_AÑADIDAS: { tabla: string; columna: string; definicion: string }
   // WhatsApp exige que quien recibe mensajes de una empresa haya dicho que sí:
   // cuándo lo anotó administración para cada destinatario de los avisos.
   { tabla: "alertas_destinatarios", columna: "whatsapp_consentido_el", definicion: "TEXT" },
+  // Las imágenes del sitio llevan un nombre para reconocerlas en administración
+  // y una descripción para los lectores de pantalla.
+  { tabla: "equipment_photos", columna: "etiqueta", definicion: "TEXT" },
+  { tabla: "equipment_photos", columna: "descripcion", definicion: "TEXT" },
 ];
 
 function migrate(db: Database.Database): void {
