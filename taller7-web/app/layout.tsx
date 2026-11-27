@@ -30,8 +30,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <a href="https://www.distrisel.com" className="btn btn-outline btn-sm">Sitio oficial</a>
             </div>
           </div>
-          <p className="border-t border-border-base bg-surface-muted px-4 py-2 text-center text-xs text-fg-muted">
-  Versión 1.0 · Taller 8 — no procesa datos ni solicitudes.
+          <p className="border-t border-border-base bg-brand-600 px-4 py-2 text-center text-xs font-semibold text-white">
+  Versión 2.0 · Taller 8 — Despliegue seguro.
 </p>
         </header>
         <main id="contenido">{children}</main>
@@ -46,3 +46,4 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     </html>
   );
 }
+const errorIntencional = ;
