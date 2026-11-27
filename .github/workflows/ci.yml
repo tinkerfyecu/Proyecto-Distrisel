@@ -50,6 +50,7 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.result == 'success'
     runs-on: ubuntu-latest
+    environment: taller8-s3
     concurrency:
       group: distrisel-taller7-s3
       cancel-in-progress: false
